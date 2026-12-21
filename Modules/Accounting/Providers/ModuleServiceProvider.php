@@ -1,0 +1,19 @@
+<?php
+
+namespace Modules\Accounting\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Scanner lõi tự đăng ký provider này theo đường dẫn; không thêm vào bootstrap/providers.php.
+ * Provider vẫn được đăng ký khi module tắt: không ghi dữ liệu hoặc chạy nghiệp vụ trong boot().
+ * Xem CUSTOMIZATION_GUIDE.md mục 5.2.
+ */
+class ModuleServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        $this->loadViewsFrom(__DIR__.'/../Resources/views', 'accounting');
+        $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
+    }
+}

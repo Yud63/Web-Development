@@ -1,0 +1,25 @@
+# Không commit bí mật, dữ liệu riêng hoặc trọng số lớn (CUSTOMIZATION_GUIDE mục 1.11)
+.env
+.env.*
+!.env.example
+vendor/
+node_modules/
+*.sqlite
+*.sql
+*.dump
+*.log
+
+# Dữ liệu và model: chỉ commit manifest/checksum, không commit dữ liệu thật hay checkpoint
+ml/**/data/raw/
+ml/**/data/processed/
+ml/**/checkpoints/
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.onnx
+*.joblib
+*.pkl
+__pycache__/
+.venv/
+.ipynb_checkpoints/
