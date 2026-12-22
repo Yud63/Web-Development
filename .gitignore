@@ -23,3 +23,8 @@ ml/**/checkpoints/
 __pycache__/
 .venv/
 .ipynb_checkpoints/
+
+/AI_REQUIREMENTS_STANDARD.md
+/CUSTOMIZATION_GUIDE.md
+/Modules/Accounting/REQUIREMENTS.md
+/Modules/Accounting/Examples/
