@@ -4,7 +4,7 @@ Mục tiêu: mỗi thành viên mở được `http://localhost:8080` và dùng 
 
 `env.example` trong thư mục này do nhóm soạn theo `config/` và `docker-compose.yml` của đề tài, vì bản code được phát không kèm file mẫu. Các mật khẩu trong đó chỉ dùng cho máy cá nhân.
 
-**Đã thử ngày 22/12/2026:** cấu hình này chạy được với MySQL 8.0 và PHP 8.3 trên Linux: migrate, seed, đăng nhập và bộ kiểm tra mẫu đều qua. **Chưa thử:** bước build Docker trên Windows. Bạn đầu tiên chạy xong hãy ghi lại lỗi gặp phải ở cuối file.
+**Đã thử ngày 22/12/2026:** cấu hình này chạy được với MySQL 8.0 và PHP 8.3 trên Linux: migrate, seed, đăng nhập và bộ kiểm tra mẫu đều qua. **Ngày 25/12/2026:** build Docker trên Windows đã chạy được trên máy Duy, khoảng 200 giây, không lỗi. Bạn nào gặp lỗi khác hãy ghi lại ở cuối file.
 
 ## 1. Cài đặt
 
@@ -33,10 +33,10 @@ docker compose --profile mysql exec -T app php artisan migrate --seed
 docker compose --profile mysql up -d --no-build
 
 # Tạo tài khoản sinh viên trên máy mình
-docker compose --profile mysql exec -T app php artisan examples:seed-students --per-module=2
+docker compose --profile mysql exec -T app php artisan examples:seed-students --per-module=4
 ```
 
-Xem mật khẩu của hai tài khoản Kế toán:
+Xem mật khẩu của bốn tài khoản Kế toán:
 
 ```powershell
 Import-Csv storage\app\private\training-students\student_accounts.csv -Encoding UTF8 |
@@ -71,6 +71,29 @@ docker compose --profile mysql exec -T app php artisan optimize:clear
 docker compose --profile mysql exec -T app php artisan migrate
 docker compose --profile mysql exec -T app php artisan queue:restart
 ```
+
+Nạp quyền và dữ liệu mẫu. Cần đủ 4 tài khoản tạo ở mục 3; ai trước đây chạy `--per-module=2` thì chạy lại lệnh đó với `4`. Hai lệnh dưới chạy lại nhiều lần không sinh thêm dữ liệu:
+
+```powershell
+docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingPermissionSeeder'
+docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingDemoSeeder'
+```
+
+| Tài khoản | Đơn vị | Vai trò |
+| --- | --- | --- |
+| `sv.accounting.01@erp.test` | DEMO-A | Kế toán viên |
+| `sv.accounting.02@erp.test` | DEMO-A | Kế toán trưởng |
+| `sv.accounting.03@erp.test` | DEMO-A | Kiểm soát viên |
+| `sv.accounting.04@erp.test` | DEMO-B | Kế toán viên |
+
+Chạy kiểm thử, từng lệnh một. Không bấm trên web trong lúc chạy:
+
+```powershell
+docker compose --profile mysql exec -T app php Modules/Accounting/Tests/verify.php
+docker compose --profile mysql exec -T app php tests/Training/verify.php
+```
+
+Cả hai lệnh phải kết thúc bằng dòng `PASS`. Sau đó đăng nhập tài khoản 01, mở `/modules/accounting/units`: chỉ thấy DEMO-A.
 
 ## 7. Lỗi thường gặp
 

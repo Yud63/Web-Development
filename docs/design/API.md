@@ -1,16 +1,19 @@
 # Màn hình, route và quyền
 
-Bản nháp 1, chưa duyệt.
+Bản nháp 1, chưa duyệt. Trong bảng Route, mới có 2 route `/units` là đã có code (ACC-CHG-00, Phần 1); các route khác là thiết kế.
 
 ## Quy ước
 
 - Tiền tố `/modules/accounting`, tên route `modules.accounting.*`. Hiện `/modules/accounting` đang chuyển hướng tới trang mẫu; khi có màn hình thật thì đổi dòng đó trong `Routes/web.php`, giữ nguyên `/modules/accounting/examples`.
-- Mọi route có `auth` và `can:access Accounting`. Quyền chi tiết và phạm vi đơn vị kiểm tra tiếp trong service theo `acc_unit_members`.
+- Mọi route có `auth` và `can:access Accounting`. Quyền chi tiết và phạm vi đơn vị kiểm tra tiếp trong code qua `UnitAccess`, theo `acc_unit_members`. **Không dùng `can:accounting.*` ở route**, vì cách đó không biết đang hỏi đơn vị nào.
+- Route của nhóm đặt trong `Routes/accounting.php`, tự khai báo đủ 4 lớp: `web`, `module.active:Accounting`, `auth`, `can:access Accounting`.
 - `{id}` của đơn vị khác trả **404**, không tiết lộ hồ sơ có tồn tại.
 - Thao tác tạo và duyệt gửi kèm `idempotency_key`; thao tác trên hồ sơ có sẵn gửi kèm `version`.
 - Người gửi, đơn vị, trạng thái, tổng tiền do máy chủ xác định, không lấy từ request.
 
 ## Quyền
+
+Ma trận dưới đây là bản tạm, chưa duyệt `[G0-4]` `[G0-6]`. Code khai báo ở `Enums/UnitRole.php`; đổi bảng này thì sửa cả ở đó và ở `Tests/cases/units.php`.
 
 | Permission | Kế toán viên | Kế toán trưởng | Kiểm soát viên |
 | --- | --- | --- | --- |
@@ -24,12 +27,27 @@ Bản nháp 1, chưa duyệt.
 | `accounting.ai.request` | Có | Có | |
 | `accounting.audit.view` | | Có | Có |
 
+### Cách kiểm tra quyền
+
+Được phép khi đủ cả ba: có `access Accounting`, là thành viên của đơn vị, và vai trò tại đơn vị đó có quyền cần dùng. Không gán vai trò `accounting.staff`, `accounting.chief`, `accounting.controller` trực tiếp cho người dùng.
+
+| Cần làm | Gọi |
+| --- | --- |
+| Đầu mỗi thao tác | `UnitAccess::authorize($user, $unitId, $permission)`: không vào được phân hệ thì 403, ngoài đơn vị thì 404, thiếu quyền thì 403 |
+| Ẩn hiện nút | `UnitAccess::allows($user, $unit, $permission)` |
+| Danh sách đơn vị của người dùng | `UnitAccess::unitsFor($user)` |
+| Lọc bảng có cột `unit_id` | Model dùng trait `BelongsToUnit`, gọi `visibleTo($user)`. Chỉ lọc phạm vi, vẫn phải gọi `authorize` |
+
+Tạm thời chưa duyệt: Super Admin thấy mọi đơn vị `[G0-13]`; đơn vị ngừng hoạt động vẫn xem được `[G0-14]`.
+
 Code nền cho Super Admin vượt qua mọi kiểm tra Gate. Vì vậy quy tắc "người lập không tự duyệt" phải kiểm tra trong service, không chỉ bằng permission.
 
 ## Route
 
 | Luồng | Method và đường dẫn | Việc | Quyền |
 | --- | --- | --- | --- |
+| Nền (CHG-00) | GET `/units` | Danh sách đơn vị của mình và vai trò tại đó. **Đã có code** | access Accounting |
+| Nền (CHG-00) | GET `/units/{unit}` | Tên, tiền hạch toán, múi giờ, trạng thái. **Đã có code** | view |
 | MF-01 | GET `/entries`, GET `/entries/{id}` | Danh sách, chi tiết | view |
 | MF-01 | POST `/entries`, PUT `/entries/{id}` | Lập, sửa bản nháp | entries.create |
 | MF-01 | POST `/entries/{id}/submit`, `/cancel` | Gửi duyệt, hủy nháp | entries.create |
