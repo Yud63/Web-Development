@@ -18,3 +18,5 @@ Nguồn câu hỏi: **Đề** = đề yêu cầu chốt (mục 11 yêu cầu K�
 | 10 | Phần cứng train và chạy model? | Đề | Nhóm ghi cấu hình máy: CPU ..., GPU ..., RAM ... | |
 | 11 | Thiếu trạng thái Từ chối, Hủy, Mở lại? | Nhóm | Bổ sung: bút toán có Từ chối và Hủy (chỉ khi chưa ghi sổ); kỳ có Mở lại. Đều lưu lý do. | |
 | 12 | Số dư đầu kỳ, quản lý tài khoản, bút toán đảo? | Nhóm | Làm mức tối thiểu: nạp sẵn tài khoản, nhập số dư đầu kỳ một lần, có bút toán đảo. | |
+| 13 | Super Admin có thấy và thao tác được ở mọi đơn vị không? | Nhóm | Code đang tạm dùng: có, theo cách code nền cho Super Admin qua mọi kiểm tra quyền. | |
+| 14 | Đơn vị ngừng hoạt động có xem và thao tác được không? | Nhóm | Code đang tạm dùng: vẫn được, mới lưu cờ `is_active` và chưa chặn gì. | |

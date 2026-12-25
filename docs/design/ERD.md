@@ -1,6 +1,6 @@
 # ERD phân hệ Kế toán
 
-Bản nháp 1, chưa duyệt. Tất cả bảng có tiền tố `acc_`.
+Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
 
 ## Quy ước chung
 
@@ -8,7 +8,7 @@ Bản nháp 1, chưa duyệt. Tất cả bảng có tiền tố `acc_`.
 - **Tiền** `decimal(20,4)`, tỷ giá `decimal(20,8)`. Tính bằng chuỗi/bcmath, không dùng float. Số lẻ thực tế theo `acc_currencies.precision` `[G0-2]`.
 - **Trạng thái** lưu `string(24)` kèm PHP Enum, không dùng ENUM của database.
 - **`version`** tăng mỗi lần sửa. Người dùng gửi kèm version đang xem; lệch thì trả 409.
-- **Không xóa dây chuyền** (`restrict`). Chứng từ không bị xóa, chỉ đổi trạng thái.
+- **Không xóa dây chuyền.** Khóa ngoại dùng `noActionOnDelete()`, không dùng `restrictOnDelete()`: SQL Server không nhận từ khóa `RESTRICT` nên migration sẽ lỗi. Với `NO ACTION`, database vẫn chặn xóa dòng cha khi còn dòng con. Chứng từ không bị xóa, chỉ đổi trạng thái.
 - **Không đặt unique trên cột có thể NULL**, vì SQL Server coi các NULL là trùng nhau, khác MySQL và PostgreSQL. Phần nào "chỉ có sau khi duyệt" thì tách bảng riêng, như `acc_postings`.
 - Tên index dưới 64 ký tự.
 
@@ -25,8 +25,8 @@ erDiagram
 
 | Bảng | Cột chính | Ràng buộc |
 | --- | --- | --- |
-| `acc_units` | code, name, base_currency, timezone, is_active | unique(code) |
-| `acc_unit_members` | unit_id, user_id, role | unique(unit_id, user_id, role) |
+| `acc_units` | code, name, base_currency, timezone, is_active | unique(code). `base_currency` chưa có khóa ngoại vì `acc_currencies` chưa tạo |
+| `acc_unit_members` | unit_id, user_id, role | unique(unit_id, user_id, role); index(user_id). role: `staff`, `chief`, `controller` |
 | `acc_currencies` | code, name, precision | khóa chính là code |
 | `acc_accounts` | unit_id, code, name, type, normal_side, parent_id, is_postable, is_active | unique(unit_id, code). Chỉ hạch toán vào tài khoản `is_postable` `[G0-1]` |
 | `acc_periods` | unit_id, fiscal_year, period_no, start_date, end_date, status, version | unique(unit_id, fiscal_year, period_no). Các kỳ không chồng ngày |
