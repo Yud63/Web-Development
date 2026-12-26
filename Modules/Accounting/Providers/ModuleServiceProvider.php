@@ -3,6 +3,8 @@
 namespace Modules\Accounting\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Modules\Accounting\Contracts\OutboxTransport;
+use Modules\Accounting\Services\OutboxDispatcher;
 
 /**
  * Scanner lõi tự đăng ký provider này theo đường dẫn; không thêm vào bootstrap/providers.php.
@@ -11,6 +13,11 @@ use Illuminate\Support\ServiceProvider;
  */
 class ModuleServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(OutboxTransport::class, OutboxDispatcher::class);
+    }
+
     public function boot(): void
     {
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'accounting');
