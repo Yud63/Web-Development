@@ -25,4 +25,4 @@
         'green' => 'bg-green-100 text-green-900', 'red' => 'bg-red-100 text-red-900',
     ][$tone];
 @endphp
-<span {{ $attributes->class(['inline-block rounded px-2 py-0.5 text-xs font-medium', $class]) }}>{{ $label }}</span>
+<span {{ $attributes->class(['inline-block rounded-full px-3 py-1 text-xs font-semibold', $class]) }}>{{ $label }}</span>
