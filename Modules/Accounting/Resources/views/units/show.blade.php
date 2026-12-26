@@ -1,6 +1,6 @@
-@extends('layout')
+@extends('accounting::layout')
 @section('title', $unit->name)
-@section('content')
+@section('page')
 <a class="text-sm text-indigo-700 underline" href="{{ route('modules.accounting.units.index') }}">Danh sách đơn vị</a>
 <h1 class="mt-2 text-2xl font-bold">{{ $unit->name }}</h1>
 <dl class="mt-6 grid grid-cols-[12rem_1fr] gap-3 border bg-white p-4 text-sm">

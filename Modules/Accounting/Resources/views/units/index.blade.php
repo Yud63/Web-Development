@@ -1,6 +1,6 @@
-@extends('layout')
+@extends('accounting::layout')
 @section('title', 'Đơn vị kế toán')
-@section('content')
+@section('page')
 <h1 class="text-2xl font-bold">Đơn vị kế toán</h1>
 @if ($units->isEmpty())
     <p class="mt-6 text-slate-600">Bạn chưa được giao đơn vị nào.</p>
