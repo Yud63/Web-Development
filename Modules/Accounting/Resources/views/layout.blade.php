@@ -59,7 +59,7 @@
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 21h18M5 21V4l7-2 7 2v17M9 7h2m2 0h2M9 11h2m2 0h2M9 15h2m2 0h2"/></svg>
             <span>Kế toán<small>ERP.Core</small></span>
         </a>
-        <details open>
+        <details id="accounting-menu">
             <summary>Menu</summary>
             <nav aria-label="Menu Kế toán" class="acc-menu">
                 <a href="{{ route('modules.accounting.overview') }}" @if ($onOverview) aria-current="page" @endif>
@@ -95,6 +95,16 @@
                 </a>
             </nav>
         </details>
+        <script>
+            (() => {
+                const menu = document.getElementById('accounting-menu');
+                const mobile = window.matchMedia('(max-width: 960px)');
+                const syncMenu = () => { menu.open = !mobile.matches; };
+
+                syncMenu();
+                mobile.addEventListener('change', syncMenu);
+            })();
+        </script>
         <div class="acc-user">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
             <span>{{ $navUser->name }}<small>{{ $navUser->email }}</small></span>

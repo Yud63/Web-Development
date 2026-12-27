@@ -1,6 +1,30 @@
 # Khai báo custom Accounting
 
-Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Mới có code Phần 1 của ACC-CHG-00 (đơn vị và phân quyền, 25-26/12/2026); các mục còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
+## Giai đoạn 1 · Phần 5 — Khung giao diện và kiểm thử
+
+**Phụ trách:** Phát. Phạm vi ACC-CHG-00, giao diện dùng chung cho ACC-MF-01 đến ACC-MF-05.
+
+Trang tổng quan hiển thị đơn vị hiện tại, vai trò của người dùng và các chức năng được cấp quyền. Trên màn hình nhỏ (960px trở xuống), menu mặc định đóng và mở khi bấm nút Menu. Chức năng chưa có đường dẫn hiển thị “Đang làm” và không có liên kết.
+
+Các trang tổng quan, danh sách và chi tiết đơn vị dùng chung `accounting::layout`. Trang con đặt nội dung trong `@section('page')`. Ba thành phần dùng chung là `<x-accounting::table>`, `<x-accounting::status />` và `<x-accounting::messages />`. Khung tự hiển thị thông báo.
+
+Giữ nguyên kiểm tra quyền trong `Navigation.php` và `CurrentUnit.php`, layout của ERP.Core, `Routes/web.php` và trang bài mẫu. Phần giao diện không thay đổi cấu trúc cơ sở dữ liệu.
+
+### Kiểm thử Phần 5
+
+Chạy `php Modules/Accounting/Tests/verify.php` với 9 ca giao diện và 19 ca đơn vị, phân quyền.
+
+| Hệ quản trị | Kết quả |
+| --- | --- |
+| MySQL | Đạt 28/28 ca, 121 phép kiểm tra |
+| PostgreSQL 15.20 | Đạt 28/28 ca, 121 phép kiểm tra |
+| SQL Server 2022 | Chưa chạy được bộ kiểm thử Accounting do lỗi migration của code nền |
+
+SQL Server kết nối thành công nhưng dừng ở `2026_12_14_010000_create_ai_tables` do lỗi cú pháp `ON DELETE RESTRICT`. Nhóm sẽ xử lý sau khi đủ 5 phần và chạy lại bộ kiểm thử Accounting.
+
+---
+
+Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Phần 1 (đơn vị và phân quyền, 25-26/12/2026) và Phần 5 đã có code; các phần còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
 
 Trước khi code một mục: điền người phụ trách, chốt các câu G0 mà mục đó nhắc tới, rồi Leader duyệt.
 

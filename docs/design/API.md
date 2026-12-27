@@ -1,6 +1,25 @@
 # Màn hình, route và quyền
 
-Bản nháp 1, chưa duyệt. Trong bảng Route, mới có 2 route `/units` là đã có code (ACC-CHG-00, Phần 1); các route khác là thiết kế.
+## Accounting · Giai đoạn 1 · Phần 5 — Tổng quan và chọn đơn vị
+
+Các đường dẫn dưới đây trả về giao diện web hoặc chuyển hướng. Cả hai dùng middleware `web`, `module.active:Accounting`, `auth` và `can:access Accounting`.
+
+| Phương thức | Đường dẫn | Tên route | Kết quả |
+| --- | --- | --- | --- |
+| GET | `/modules/accounting/overview` | `modules.accounting.overview` | Hiển thị tổng quan và các chức năng theo quyền tại đơn vị hiện tại. |
+| POST | `/modules/accounting/current-unit` | `modules.accounting.current-unit` | Lưu đơn vị hợp lệ vào phiên rồi chuyển hướng về trang tổng quan. |
+
+**Xác định đơn vị.** `CurrentUnit` đối chiếu lựa chọn trong phiên với danh sách từ `UnitAccess::unitsFor()`. Nếu chưa chọn hoặc quyền đã bị thu hồi, hệ thống lấy đơn vị đầu tiên còn được phép truy cập. Nếu danh sách rỗng, trang hiển thị hướng dẫn và ẩn các mục nghiệp vụ. `Navigation` lọc menu theo quyền tại đơn vị đó.
+
+**Chuyển đơn vị.** Biểu mẫu gửi mã CSRF và `unit_id` bắt buộc, kiểu số nguyên, tối thiểu 1. Dữ liệu không hợp lệ được trả về biểu mẫu kèm lỗi. Đơn vị không tồn tại hoặc ngoài phạm vi truy cập trả về HTTP 404. Quyền truy cập phân hệ vẫn được kiểm tra riêng.
+
+Giữ nguyên `/modules/accounting` và `/modules/accounting/examples`. Các mục “Đang làm” chưa có liên kết nghiệp vụ.
+
+**Kiểm thử Phần 5.** MySQL và PostgreSQL đạt 28/28 ca trên mỗi hệ. SQL Server chưa chạy được bộ kiểm thử Accounting do lỗi migration của code nền. Nhóm sẽ xử lý sau khi đủ 5 phần. Xem [kết quả chi tiết](../../Modules/Accounting/CUSTOMIZATION.md).
+
+---
+
+Bản nháp 1, chưa duyệt. Trong bảng Route, các route đã có code gồm GET `/units` và GET `/units/{unit}` (ACC-CHG-00, Phần 1), GET `/modules/accounting/overview` và POST `/modules/accounting/current-unit` (Phần 5); các route khác là thiết kế.
 
 ## Quy ước
 
