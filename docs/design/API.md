@@ -91,12 +91,16 @@ Code nền cho Super Admin vượt qua mọi kiểm tra Gate. Vì vậy quy tắ
 
 ## Mã lỗi
 
+Trong code, lỗi nghiệp vụ ném bằng `AccountingException` với `errorCode` theo bảng này. Chưa có route nào trả các lỗi về kỳ và tài khoản, nên mã HTTP của chúng là dự kiến.
+
 | HTTP | `error_code` | Khi nào |
 | --- | --- | --- |
 | 403 | `forbidden`, `self_approval` | Thiếu quyền; tự duyệt hồ sơ mình lập |
 | 404 | | Không tồn tại hoặc ngoài đơn vị được giao |
 | 409 | `version_conflict`, `invalid_transition`, `idempotency_mismatch` | Hồ sơ đã đổi; sai trạng thái; dùng lại key cho nội dung khác |
 | 409 | `period_closed` | Kỳ đã khóa |
+| 422 | `period_not_found` | Chưa có kỳ kế toán cho ngày chứng từ. **Đã có code** (Phần 3) |
+| 422 | `period_overlap` | Tạo kỳ trùng ngày với kỳ đã có trong đơn vị. **Đã có code** (Phần 3) |
 | 422 | `unbalanced`, `account_not_postable`, `mapping_missing` | Lệch Nợ/Có; tài khoản không dùng được; thiếu sơ đồ tài khoản |
 | 422 | `exceeds_open_amount`, `exceeds_limit`, `duplicate_proof`, `over_matched`, `currency_mismatch` | Vượt nợ; vượt hạn mức; trùng bằng chứng; ghép vượt; sai tiền tệ |
 

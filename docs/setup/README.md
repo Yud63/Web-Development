@@ -72,12 +72,13 @@ docker compose --profile mysql exec -T app php artisan migrate
 docker compose --profile mysql exec -T app php artisan queue:restart
 ```
 
-Nạp quyền và dữ liệu mẫu. Cần đủ 4 tài khoản tạo ở mục 3; ai trước đây chạy `--per-module=2` thì chạy lại lệnh đó với `4`. Hai lệnh dưới chạy lại nhiều lần không sinh thêm dữ liệu:
+Nạp quyền và dữ liệu mẫu. Cần đủ 4 tài khoản tạo ở mục 3; ai trước đây chạy `--per-module=2` thì chạy lại lệnh đó với `4`. Bốn lệnh dưới, chạy đúng thứ tự, chạy lại nhiều lần không sinh thêm dữ liệu:
 
 ```powershell
 docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingPermissionSeeder'
 docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingDemoSeeder'
 docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingCurrencySeeder'
+docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingChartSeeder'
 ```
 
 | Tài khoản | Đơn vị | Vai trò |
@@ -95,7 +96,9 @@ docker compose --profile mysql exec -T app php tests/Training/verify.php
 docker compose --profile mysql exec -T app php Modules/Accounting/Tests/concurrency.php
 ```
 
-Cả hai lệnh phải kết thúc bằng dòng `PASS`. Sau đó đăng nhập tài khoản 01, mở `/modules/accounting/units`: chỉ thấy DEMO-A.
+`AccountingChartSeeder` nạp 22 tài khoản và 24 kỳ (năm 2026, 2027) cho mỗi đơn vị mẫu.
+
+Cả ba lệnh kiểm thử phải kết thúc bằng dòng `PASS`. Sau đó đăng nhập tài khoản 01, mở `/modules/accounting/overview`: chỉ thấy DEMO-A.
 
 ## 7. Lỗi thường gặp
 
