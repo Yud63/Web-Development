@@ -1,6 +1,6 @@
 # ERD phân hệ Kế toán
 
-Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
+Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
 
 ## Quy ước chung
 
