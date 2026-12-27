@@ -1,73 +1,241 @@
-# Khai báo custom Accounting
+# Phân hệ Kế toán (Accounting)
 
-## Giai đoạn 1 · Phần 5 — Khung giao diện và kiểm thử
+Phân hệ số 1 của ERP.Core: ghi sổ, theo dõi công nợ, chi trả nhà cung cấp, đối soát ngân hàng, khóa kỳ và báo cáo nội bộ, kèm hai mô hình AI do nhóm tự huấn luyện.
 
-**Phụ trách:** Phát. Phạm vi ACC-CHG-00, giao diện dùng chung cho ACC-MF-01 đến ACC-MF-05.
+**Hiện tại (27/12/2026):** Giai đoạn 1 (nền chung) đã xong code, còn thiếu kiểm thử trên SQL Server. Năm luồng nghiệp vụ và hai mô hình AI chưa có code.
 
-Trang tổng quan hiển thị đơn vị hiện tại, vai trò của người dùng và các chức năng được cấp quyền. Trên màn hình nhỏ (960px trở xuống), menu mặc định đóng và mở khi bấm nút Menu. Chức năng chưa có đường dẫn hiển thị “Đang làm” và không có liên kết.
+| Mục | Nội dung |
+| --- | --- |
+| 1 đến 3 | Các mô hình sẽ làm, Giai đoạn 1 vừa làm, tổng quan các giai đoạn |
+| 4, 5 | Cách chạy thử, nội dung cần giảng viên xác nhận |
+| 6 | Khai báo ACC-CHG-00 (đã có code), theo mẫu ở mục 4 của [CUSTOMIZATION_GUIDE.md](../../CUSTOMIZATION_GUIDE.md) |
+| 7 | Thiết kế ACC-CHG-01 đến 07 (chưa có code), bấm vào từng dòng để xem chi tiết |
 
-Các trang tổng quan, danh sách và chi tiết đơn vị dùng chung `accounting::layout`. Trang con đặt nội dung trong `@section('page')`. Ba thành phần dùng chung là `<x-accounting::table>`, `<x-accounting::status />` và `<x-accounting::messages />`. Khung tự hiển thị thông báo.
+## 1. Các mô hình sẽ làm
 
-Giữ nguyên kiểm tra quyền trong `Navigation.php` và `CurrentUnit.php`, layout của ERP.Core, `Routes/web.php` và trang bài mẫu. Phần giao diện không thay đổi cấu trúc cơ sở dữ liệu.
+```mermaid
+flowchart LR
+    SK["Sao kê ngân hàng"] --> MF04["MF-04<br/>Đối soát"]
+    AI1["AI-01<br/>Xếp hạng đối soát"] -.->|gợi ý| MF04
+    INV["Phân hệ Invoicing"] -->|hóa đơn| MF02["MF-02<br/>Công nợ"]
+    MF01["MF-01<br/>Bút toán"] --> SO[("Sổ kế toán")]
+    MF02 --> SO
+    MF02 -->|còn nợ| MF03["MF-03<br/>Chi trả"]
+    MF03 --> SO
+    SO --> MF04
+    SO --> MF05["MF-05<br/>Khóa kỳ, báo cáo"]
+    AI2["AI-02<br/>Dự báo dòng tiền"] -.->|gợi ý| MF05
+    classDef ai fill:#fff3cd,stroke:#b58100,color:#332400
+    class AI1,AI2 ai
+```
 
-### Kiểm thử Phần 5
+Nét liền là luồng dữ liệu nghiệp vụ, nét đứt là gợi ý của AI để người dùng quyết định.
 
-Chạy `php Modules/Accounting/Tests/verify.php` với 9 ca giao diện và 19 ca đơn vị, phân quyền.
+### 5 luồng nghiệp vụ
+
+| Mã | Luồng | Kết quả cần có |
+| --- | --- | --- |
+| ACC-MF-01 | Lập và duyệt bút toán thủ công | Bút toán cân được ghi sổ đúng một lần, bút toán lệch không làm đổi số dư |
+| ACC-MF-02 | Ghi nhận công nợ từ hóa đơn | Gửi trùng hóa đơn chỉ tạo một công nợ |
+| ACC-MF-03 | Duyệt chi trả công nợ nhà cung cấp | Một bằng chứng chi không dùng được hai lần cho cùng khoản nợ |
+| ACC-MF-04 | Đối soát sao kê ngân hàng | Tổng đã ghép cộng chưa ghép bằng tổng sao kê |
+| ACC-MF-05 | Khóa kỳ và báo cáo tài chính nội bộ | Sau khi khóa thì không ghi thêm được, báo cáo cũ không bị ghi đè |
+
+### 2 mô hình AI
+
+| | ACC-AI-01: Xếp hạng phương án đối soát | ACC-AI-02: Dự báo dòng tiền |
+| --- | --- | --- |
+| Đầu vào | Dòng sao kê, bút toán còn mở | Thu chi theo tuần, hóa đơn mở, hạn thanh toán, số dư |
+| Mô hình | Mô hình xếp hạng (pairwise hoặc listwise ranker) | Mô hình đa chuỗi thời gian, quantile loss |
+| Đầu ra | 3 phương án ghép tốt nhất kèm lý do | Dự báo 4, 8, 12 tuần với mức thấp, giữa, cao (p10, p50, p90) |
+| 2 baseline | Khớp tiền, ngày và chữ gần giống; ranker tuyến tính | Lặp lại theo mùa; kế hoạch thu chi theo ngày đến hạn |
+| Ngưỡng của đề | NDCG@5 từ 0,65; Recall@5 từ 0,80 | Sai số thấp hơn ít nhất 10% so với baseline theo mùa |
+| Dùng trong | ACC-MF-04 | ACC-MF-05 |
+
+Cả hai do nhóm tự huấn luyện, chạy nội bộ và không gọi API bên ngoài. AI chỉ đưa ra gợi ý: người dùng quyết định, AI không tự ghi sổ. Hiện chưa có dữ liệu, mô hình hay kết quả đo nào.
+
+## 2. Giai đoạn 1 vừa làm: nền chung (ACC-CHG-00)
+
+| Phần | Người làm | Đã có |
+| --- | --- | --- |
+| 1 | Duy | Đơn vị, thành viên, 9 quyền, 3 vai trò; người dùng chỉ thấy đơn vị của mình |
+| 2 | Duyên | Kiểu tiền không dùng float, tiền tệ, đánh số chứng từ không trùng |
+| 3 | Dũng | 22 tài khoản mẫu, 12 kỳ mỗi năm; kỳ đã khóa thì không nhận bút toán |
+| 4 | Khai | Nhật ký thao tác chỉ thêm, hàng đợi sự kiện có thử lại |
+| 5 | Phát | Trang tổng quan, menu theo quyền, chọn đơn vị, bộ kiểm thử |
+
+Chi tiết từng phần:
+
+| Phần | Bảng dữ liệu | Code chính | Kiểm thử |
+| --- | --- | --- | --- |
+| 1 | `acc_units`, `acc_unit_members` | `UnitAccess`, `BelongsToUnit`, `UnitRole` | 19 ca, `units.php` |
+| 2 | `acc_currencies`, `acc_sequences` | `Money`, `Sequences` | 9 ca, `money_sequences.php`; thêm `concurrency.php` chạy 8 tiến trình cấp 200 số |
+| 3 | `acc_accounts`, `acc_periods` | `Accounts`, `Periods`, `DefaultAccounts` | 9 ca, `accounts_periods.php` |
+| 4 | `acc_audits`, `acc_outbox` | `Audit`, `Outbox`, `DispatchOutboxEvent` | 8 ca, `audit_outbox.php` |
+| 5 | Không có | `OverviewController`, `CurrentUnit`, `Navigation`, layout và 3 thành phần dùng chung | 9 ca, `ui.php` |
+
+### Các bảng đã tạo
+
+```mermaid
+erDiagram
+    acc_units ||--o{ acc_unit_members : "thành viên"
+    acc_units ||--o{ acc_accounts : "tài khoản"
+    acc_units ||--o{ acc_periods : "kỳ kế toán"
+    acc_units ||--o{ acc_sequences : "số chứng từ"
+    acc_units ||--o{ acc_audits : "nhật ký"
+    acc_accounts |o--o{ acc_accounts : "tài khoản cha"
+```
+
+Hai bảng đứng riêng, không nối khóa ngoại: `acc_currencies` (tiền tệ) và `acc_outbox` (sự kiện chờ gửi).
+
+### Cách kiểm tra quyền theo đơn vị
+
+```mermaid
+flowchart LR
+    A["Yêu cầu của<br/>người dùng"] --> B{"Được vào<br/>phân hệ?"}
+    B -->|không| E1["403"]
+    B -->|có| C{"Thuộc<br/>đơn vị này?"}
+    C -->|không| E2["404"]
+    C -->|có| D{"Vai trò có<br/>quyền này?"}
+    D -->|không| E3["403"]
+    D -->|có| OK["Cho phép"]
+```
+
+Người ngoài đơn vị nhận 404, nên không biết đơn vị đó có tồn tại hay không.
+
+### Cách gửi sự kiện sang phân hệ khác
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "Chờ gửi" as pending
+    state "Đang gửi" as processing
+    state "Đã gửi" as sent
+    state "Thất bại" as failed
+    [*] --> pending
+    pending --> processing
+    processing --> sent: thành công
+    processing --> pending: lỗi hoặc kẹt quá 10 phút
+    processing --> failed: đủ 3 lần
+```
+
+### Kết quả kiểm thử
+
+Bộ kiểm thử của nhóm, ngày 27/12/2026:
 
 | Hệ quản trị | Kết quả |
 | --- | --- |
-| MySQL | Đạt 28/28 ca, 121 phép kiểm tra |
-| PostgreSQL 15.20 | Đạt 28/28 ca, 121 phép kiểm tra |
-| SQL Server 2022 | Chưa chạy được bộ kiểm thử Accounting do lỗi migration của code nền |
+| MySQL | Đạt 54/54 ca |
+| PostgreSQL | Đạt 54/54 ca |
+| SQL Server | Chưa chạy được vì migration của code nền báo lỗi khóa ngoại |
 
-SQL Server kết nối thành công nhưng dừng ở `2026_12_14_010000_create_ai_tables` do lỗi cú pháp `ON DELETE RESTRICT`. Nhóm sẽ xử lý sau khi đủ 5 phần và chạy lại bộ kiểm thử Accounting.
+## 3. Tổng quan các giai đoạn
 
----
+```mermaid
+flowchart LR
+    G0["GĐ 0<br/>Chuẩn bị, G0"] --> G1["GĐ 1<br/>Nền chung"]
+    G1 --> G2["GĐ 2<br/>Bút toán"] --> G3["GĐ 3<br/>Công nợ, chi trả"] --> G4["GĐ 4<br/>Đối soát, khóa kỳ"]
+    G0 --> G5["GĐ 5<br/>Dữ liệu AI"] --> G6["GĐ 6<br/>Huấn luyện AI"]
+    G4 --> G7["GĐ 7<br/>Đưa AI vào web"]
+    G6 --> G7 --> G8["GĐ 8<br/>Nghiệm thu"]
+    classDef xong fill:#d1f0d9,stroke:#2e7d43,color:#10331b
+    classDef tiep fill:#cfe5ff,stroke:#2a6bb0,color:#0d2a4a
+    class G1 xong
+    class G2 tiep
+```
 
-Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Mới có code 5 phần của ACC-CHG-00 (25-27/12/2026); các mục còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
+Xanh lá: đã xong code. Xanh dương: làm tiếp theo.
 
-Trước khi code một mục: điền người phụ trách, chốt các câu G0 mà mục đó nhắc tới, rồi Leader duyệt.
+| Giai đoạn | Nội dung | Tình trạng |
+| --- | --- | --- |
+| 0 | Chuẩn bị, thiết kế, chốt câu hỏi G0 | Có bản thiết kế, câu hỏi G0 chờ duyệt |
+| 1 | Nền chung | Xong code, còn SQL Server |
+| 2 | Bút toán (ACC-MF-01) | Tiếp theo |
+| 3 | Công nợ và chi trả (ACC-MF-02, 03) | Chưa làm, cần thống nhất với phân hệ Invoicing |
+| 4 | Đối soát và khóa kỳ (ACC-MF-04, 05) | Chưa làm |
+| 5 | Dữ liệu cho 2 mô hình AI | Chưa làm, chưa có nguồn dữ liệu |
+| 6 | Huấn luyện và đánh giá 2 mô hình AI | Chưa làm |
+| 7 | Đưa AI vào web (ACC-MF-06, 07) | Chưa làm |
+| 8 | Kiểm thử toàn bộ và nghiệm thu | Chưa làm |
 
-Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn mà REFERENCE_SOURCES.md chỉ định.
+Giai đoạn 2 đến 4 (nghiệp vụ) và 5 đến 6 (AI) có thể làm song song, gặp nhau ở giai đoạn 7.
 
-## ACC-CHG-00: Nền chung: đơn vị, tài khoản, kỳ, tiền, quyền, nhật ký
+## 4. Chạy thử
 
-- **Mã thay đổi / người phụ trách:** ACC-CHG-00 / Phần 1 (đơn vị, thành viên, phân quyền): Duy. Phần 2 (tiền tệ, đánh số chứng từ): Duyen. Phần 3 (tài khoản, kỳ kế toán): Dung. Phần 4 (nhật ký thao tác, outbox): Khai. Phần 5 (giao diện chung, kiểm thử): Phat
-- **FR, MF, AC liên quan:** Nền cho ACC-FR-01 đến ACC-FR-07; mục 3, 4, 8 của yêu cầu
-- **Phần mềm tham khảo và hành vi được dẫn chứng:** Odoo 18, [Accounting cheat sheet](https://www.odoo.com/documentation/18.0/applications/finance/accounting/get_started/cheat_sheet.html), mục Chart of accounts: tài khoản có loại và số dư tính từ các dòng bút toán.
-- **Phần giữ nguyên từ nguồn / phần cần xác nhận:** Giữ: số dư = Nợ trừ Có. Cần xác nhận: chuẩn kế toán và danh sách tài khoản (G0-1), số lẻ và làm tròn (G0-2), tỷ giá (G0-3), số dư đầu kỳ (G0-12).
+1. Cài đặt và nạp dữ liệu mẫu theo [hướng dẫn chạy](https://github.com/Yud63/Web-Development/blob/main/docs/setup/README.md).
+2. Đăng nhập `sv.accounting.01@erp.test`, mở `/modules/accounting/overview`. Tài khoản này là kế toán viên và chỉ thấy đơn vị DEMO-A.
+3. Chạy bộ kiểm thử: `php Modules/Accounting/Tests/verify.php`. Dòng cuối phải là `PASS`.
+
+Các mục ghi "Đang làm" trên menu là chức năng của giai đoạn sau.
+
+## 5. Nội dung cần giảng viên xác nhận
+
+1. Dùng hệ thống tài khoản theo Thông tư 99/2025/TT-BTC có phù hợp không?
+2. VND không có số lẻ, làm tròn nửa lên, tổng Nợ bằng đúng tổng Có, được không?
+3. Hạn mức duyệt là bao nhiêu? Người lập có bị cấm tự duyệt không?
+4. Dữ liệu nào được dùng để huấn luyện hai mô hình AI?
+5. Code nền không migrate được trên SQL Server thì xử lý thế nào?
+
+Code đang dùng phương án tạm cho các câu 1 và 2. Danh sách đầy đủ, đánh số `G0-n`: [G0_QUESTIONS.md](https://github.com/Yud63/Web-Development/blob/main/docs/g0/G0_QUESTIONS.md).
+
+## 6. Khai báo thay đổi ACC-CHG-00: nền chung
+
+Trạng thái: đã có code, **các quy tắc đánh dấu G0 chưa được duyệt**.
+
+- **Mã thay đổi / người phụ trách:** ACC-CHG-00 / Duy (Phần 1), Duyên (Phần 2), Dũng (Phần 3), Khai (Phần 4), Phát (Phần 5).
+- **FR, MF, AC liên quan:** nền cho ACC-FR-01 đến ACC-FR-07; mục 3, 4, 8 của [REQUIREMENTS.md](REQUIREMENTS.md). Chưa hoàn thành ACC-AC nào.
+- **Phần mềm tham khảo và hành vi được dẫn chứng:** Odoo 18.0, [Accounting cheat sheet](https://www.odoo.com/documentation/18.0/applications/finance/accounting/get_started/cheat_sheet.html), mục Chart of accounts: tài khoản có loại, số dư tính từ các dòng bút toán.
+- **Phần giữ nguyên từ nguồn / phần cần xác nhận:** giữ số dư bằng Nợ trừ Có. Cần xác nhận: danh sách tài khoản (G0-1), số lẻ và làm tròn (G0-2), tỷ giá (G0-3), ma trận quyền (G0-4, G0-6), số dư đầu kỳ (G0-12), quyền của Super Admin (G0-13), đơn vị ngừng hoạt động (G0-14), năm tài chính trùng năm dương lịch.
 - **Phạm vi đợt này; phần chưa triển khai:**
-  - Đã làm (Phần 1): đơn vị, thành viên, 9 quyền, 3 vai trò, kiểm tra quyền theo đơn vị, 2 trang chỉ đọc, dữ liệu mẫu, kiểm thử.
-  - Đã làm (Phần 2): `Money`, `Sequences`, `DocumentType`, model và seeder tiền tệ, migration `2026_12_26_020000_create_acc_currencies_and_sequences_tables.php` thêm `acc_currencies` và `acc_sequences`, ca kiểm thử `money_sequences.php` và `concurrency.php`. Số lẻ và làm tròn chờ duyệt G0-2, G0-3.
-  - Đã làm (Phần 3, Dung): migration `2026_12_26_030000_create_acc_accounts_and_periods_tables.php` thêm `acc_accounts` và `acc_periods`; lớp `Accounts`, `Periods`; lỗi nghiệp vụ dùng chung `AccountingException`; `AccountingChartSeeder`; ca kiểm thử `accounts_periods.php`.
-    - Tài khoản: 22 tài khoản chọn từ danh mục Thông tư 99/2025/TT-BTC, khai báo ở `Support/DefaultAccounts.php`. Mã không trùng trong một đơn vị. Chỉ tài khoản chi tiết, còn dùng, đúng đơn vị mới được hạch toán. Danh sách chờ duyệt G0-1.
-    - Kỳ: 12 kỳ mỗi năm theo tháng dương lịch, không chồng ngày. Kỳ `open` và `reconciling` nhận bút toán, kỳ `closed` thì không. Lấy năm tài chính trùng năm dương lịch là tạm, chưa có người duyệt.
-    - Chưa có màn hình cho tài khoản và kỳ. Khóa và mở lại kỳ thuộc ACC-CHG-05; số dư đầu kỳ chờ G0-12.
-  - Đã làm (Phần 4): bảng `acc_audits` (chỉ thêm, không sửa/xóa), bảng `acc_outbox`, lớp `Audit` & `Outbox`, job `DispatchOutboxEvent` (bỏ qua khi đang `processing`, thu hồi khi `processing` quá 10 phút, quá 3 lần chuyển `failed`).
-  - Đã làm (Phần 5): trang tổng quan, menu theo quyền, bộ chọn đơn vị, thành phần giao diện dùng chung; chi tiết ở đầu tài liệu.
-  - Chưa làm, vẫn thuộc ACC-CHG-00: chạy kiểm thử trên SQL Server.
+  - Đã làm: 5 phần ở mục 2.
+  - Chưa làm: kiểm thử trên SQL Server; màn hình tài khoản, kỳ và nhật ký; số dư đầu kỳ; khóa và mở lại kỳ (thuộc ACC-CHG-05).
   - Ngoài phạm vi: màn hình tạo đơn vị và gán thành viên, đánh giá lại tỷ giá.
-- **Route, request/response và lỗi:** GET `/modules/accounting/units` (danh sách đơn vị của người đang đăng nhập), GET `/modules/accounting/units/{unit}` (chi tiết). Lỗi: chưa đăng nhập thì chuyển về trang đăng nhập; không có `access Accounting` hoặc thiếu quyền thao tác trả 403; đơn vị của người khác và đơn vị không tồn tại trả 404 giống hệt nhau; phân hệ bị tắt trả 404. Đơn vị và thành viên nạp bằng seeder.
-- **Vai trò, permission, phạm vi:** 9 permission và 3 vai trò theo bảng trong `docs/design/API.md`, khai báo trong code tại `Enums/UnitRole.php`. **Ma trận là bản tạm, chưa duyệt (G0-4, G0-6).** Vai trò của từng người ở từng đơn vị lưu ở `acc_unit_members`; không gán 3 vai trò spatie trực tiếp cho người dùng, vì vai trò spatie áp dụng cho mọi đơn vị. Tạm thời chưa duyệt: Super Admin thấy mọi đơn vị (G0-13); đơn vị ngừng hoạt động vẫn xem được (G0-14).
-- **Bảng, khóa, trạng thái, dữ liệu gốc:** `docs/design/ERD.md` mục 1. Đã tạo: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`. Accounting giữ tài khoản và kỳ. `acc_units` là tạm, chờ thống nhất vì code nền chưa có bảng đơn vị.
-- **Migration, dữ liệu cũ, phục hồi:** `2026_12_26_010000_create_acc_units_tables.php`, `2026_12_26_020000_create_acc_currencies_and_sequences_tables.php`, `2026_12_26_020000_create_acc_audits_and_outbox_tables.php`, `2026_12_26_030000_create_acc_accounts_and_periods_tables.php`; mỗi file thêm 2 bảng. Khóa ngoại dùng `noActionOnDelete()`, lý do ở `docs/design/ERD.md`. Chưa có dữ liệu cũ. Khôi phục: sao lưu database trước khi chạy; rollback xóa bảng `acc_*` chỉ dùng trên máy cá nhân.
-- **Service, event/job, queue, timeout, retry, idempotency:** Đã có: `UnitAccess` (`unitsFor`, `find`, `allows`, `authorize`), trait `BelongsToUnit` (`visibleTo`), `Accounts` (`loadDefaults`, `postable`), `Periods` (`create`, `createYear`, `forDate`, `forPosting`; `forPosting` phải gọi trong transaction ghi sổ và khóa dòng kỳ), `Audit` (`record`, `forUnit`), `Outbox` (`enqueue` trong transaction + `DB::afterCommit`), `DispatchOutboxEvent` (queue `default`, khóa dòng `lockForUpdate()`, bỏ qua khi đang `processing`, thu hồi về `pending` nếu `processing` quá 10 phút, tối đa 3 lần thử thì `failed`, chống trùng bằng `event_id`). Việc thu hồi cần `DB_QUEUE_RETRY_AFTER` lớn hơn 600 giây; `docs/setup/env.example` đang đặt 1500. Chưa có: `Ledger`.
-- **Config/env mới:** Không.
-- **Module phụ thuộc; hợp đồng tích hợp:** Không phụ thuộc module khác.
-- **Kiểm tra theo AC:** Phần 1 là nền, chưa hoàn thành AC nào.
-  - MySQL, máy Duy (Windows, Docker), 26/12/2026: `Modules/Accounting/Tests/verify.php` đạt 19 ca, 0 ca lỗi, 78 phép kiểm tra; `tests/Training/verify.php` của code nền `PASS`, 580 phép kiểm tra. Thử trên trình duyệt: tài khoản 01 chỉ thấy DEMO-A, 04 chỉ thấy DEMO-B, 01 mở đơn vị của 04 thì nhận 404.
-  - PostgreSQL, máy thử trên Linux, 25/12/2026: 19 ca đạt.
-  - SQL Server, máy thử trên Linux, 25/12/2026: **code nền gốc không migrate được**, do khóa ngoại ở phần AI và phần bài mẫu (Training). Trên bản sao đã sửa các khóa ngoại đó, 19 ca của nhóm đạt nhưng `tests/Training/verify.php` của code nền vẫn lỗi. Nhóm không sửa code nền; cần báo giảng viên.
-  - Phần 2, MySQL, máy Duyen (Windows, Docker), 27/12/2026: `Modules/Accounting/Tests/verify.php` đạt 28 ca, 0 ca lỗi, 118 phép kiểm tra; `Tests/concurrency.php` PASS, 8 tiến trình, 200/200 số khác nhau. PostgreSQL và SQL Server chưa kiểm thử Phần 2.
-  - Phần 3 ghép với Phần 1, 2, máy thử trên Linux, 27/12/2026: 37 ca `PASS` trên MySQL và PostgreSQL, trong đó 9 ca của Phần 3 (`accounts_periods.php`). Chưa chạy SQL Server.
-  - Phần 4 ghép với Phần 1, 2, 3, máy thử trên Linux, 27/12/2026: 45 ca `PASS` trên MySQL và PostgreSQL. Thử worker tắt giữa chừng: sự kiện được thu hồi và chạy lại trên cả hai. Chưa chạy SQL Server.
-  - Cả 5 phần ghép lại, máy thử trên Linux, 27/12/2026: 54 ca `PASS`, 266 phép kiểm tra trên cả MySQL và PostgreSQL; `Tests/concurrency.php` PASS 200/200; `tests/Training/verify.php` của code nền PASS trên MySQL. Chưa chạy SQL Server.
-  - Cả 5 phần, MySQL, máy Duy (Windows, Docker), 27/12/2026: `Modules/Accounting/Tests/verify.php` đạt 54 ca, 0 ca lỗi, 266 phép kiểm tra; `Tests/concurrency.php` PASS 200/200.
-- **Triển khai, smoke test, khôi phục:** Theo `docs/setup/README.md` mục 6. Smoke test: chạy `Modules/Accounting/Tests/verify.php`, rồi mở `/modules/accounting/overview`. Khôi phục: quay về bản code trước, giữ nguyên bảng mới.
-- **AI:** Không.
-- **Người review / Leader tích hợp / PR:** Duy / Duy / PR #2 (Phần 4), #3 (Phần 3), #4 (Phần 2), #5 (Phần 5)
+- **Route, request/response và lỗi:** tiền tố `/modules/accounting`, tên route `modules.accounting.*`.
 
-## ACC-CHG-01: Lập và duyệt bút toán thủ công
+  | Method và đường dẫn | Tên route | Kết quả |
+  | --- | --- | --- |
+  | GET `/overview` | `overview` | Trang tổng quan theo đơn vị và quyền |
+  | POST `/current-unit` | `current-unit` | Nhận `unit_id`, đổi đơn vị rồi về trang tổng quan |
+  | GET `/units` | `units.index` | Danh sách đơn vị của người đăng nhập |
+  | GET `/units/{unit}` | `units.show` | Chi tiết một đơn vị |
+
+  Chưa đăng nhập thì chuyển về trang đăng nhập; thiếu quyền trả 403; đơn vị của người khác hoặc không tồn tại đều trả 404; phân hệ bị tắt trả 404. Lỗi nghiệp vụ hiện có: `account_not_postable`, `period_closed`, `period_not_found`, `period_overlap`. Thiết kế đầy đủ: [API.md](https://github.com/Yud63/Web-Development/blob/main/docs/design/API.md).
+- **Vai trò, permission, phạm vi:** 3 vai trò theo từng đơn vị (kế toán viên, kế toán trưởng, kiểm soát viên) lưu ở `acc_unit_members`, 9 permission khai báo tại `Enums/AccountingPermission.php`, ma trận tại `Enums/UnitRole.php`. Không gán trực tiếp vai trò spatie `accounting.*` cho người dùng, vì vai trò đó áp dụng cho mọi đơn vị.
+- **Bảng, khóa, trạng thái, dữ liệu gốc:** `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`. Accounting giữ dữ liệu gốc của tài khoản và kỳ. `acc_units` là bảng tạm vì code nền chưa có bảng đơn vị. Cột, khóa và index: [ERD.md](https://github.com/Yud63/Web-Development/blob/main/docs/design/ERD.md).
+- **Migration, dữ liệu cũ, phục hồi:** 4 file trong `Database/Migrations`, mỗi file thêm 2 bảng, không sửa bảng của code nền. Khóa ngoại dùng `noActionOnDelete()` vì SQL Server không nhận `RESTRICT`. Chưa có dữ liệu cũ. Sao lưu database trước khi chạy; rollback sẽ xóa bảng nên chỉ dùng trên máy cá nhân.
+- **Service, event/job, queue, timeout, retry, idempotency:**
+  - `UnitAccess` kiểm tra quyền theo đơn vị; `Money` tính và làm tròn tiền; `Sequences` cấp số trong transaction.
+  - `Accounts` và `Periods` kiểm tra tài khoản và kỳ được phép hạch toán; `Periods::forPosting` khóa dòng kỳ trước khi ghi sổ.
+  - `Audit` ghi nhật ký; `Outbox` ghi sự kiện cùng transaction với nghiệp vụ, chống trùng bằng `event_id`.
+  - Job `DispatchOutboxEvent` chạy ở queue `default`, thử tối đa 3 lần, thu hồi sự kiện kẹt quá 10 phút. **Hiện chưa có nơi nhận sự kiện**, chờ thống nhất với Invoicing (G0-7).
+- **Config/env mới:** không thêm biến mới. Việc thu hồi sự kiện cần `DB_QUEUE_RETRY_AFTER` lớn hơn 600 giây; file mẫu của nhóm đặt 1500.
+- **Module phụ thuộc; hợp đồng tích hợp:** hiện không phụ thuộc phân hệ khác.
+- **Kiểm tra theo AC và kết quả (27/12/2026):**
+  - Đủ 5 phần trên MySQL (Windows, Docker; và Linux) và PostgreSQL (Linux): `Tests/verify.php` đạt 54 ca, 266 phép kiểm tra; `Tests/concurrency.php` cấp 200/200 số khác nhau.
+  - `tests/Training/verify.php` của code nền vẫn `PASS` trên MySQL.
+  - SQL Server: code nền dừng ở `2026_12_14_010000_create_ai_tables` do `ON DELETE RESTRICT`. Trên bản sao đã sửa khóa ngoại, 19 ca của Phần 1 đạt (25/12/2026); các phần sau chưa chạy. Nhóm không sửa code nền.
+- **Triển khai, smoke test, khôi phục:** chạy `migrate`, rồi 4 seeder theo [hướng dẫn chạy](https://github.com/Yud63/Web-Development/blob/main/docs/setup/README.md), mục 6. Smoke test như mục 4 ở trên. Khôi phục: quay về bản code trước, giữ nguyên các bảng mới.
+- **AI:** ACC-CHG-00 không có AI. Hai mô hình thuộc ACC-CHG-06 và ACC-CHG-07.
+- **Người review / Leader tích hợp / PR:** Duy review trong repo nhóm: [#2](https://github.com/Yud63/Web-Development/pull/2) (Phần 4), [#3](https://github.com/Yud63/Web-Development/pull/3) và [#6](https://github.com/Yud63/Web-Development/pull/6) (Phần 3), [#4](https://github.com/Yud63/Web-Development/pull/4) (Phần 2), [#5](https://github.com/Yud63/Web-Development/pull/5) (Phần 5); Phần 1 được gộp trực tiếp. PR về repo đề tài: chưa có.
+
+## 7. Thiết kế các thay đổi tiếp theo
+
+Bản nháp, chưa duyệt và **chưa có code**. Bắt đầu làm mục nào thì điền người phụ trách, chốt các câu G0 của mục đó, rồi trưởng nhóm duyệt.
+
+| Mã | Nội dung | Luồng | Bảng dự kiến | Cần chốt trước |
+| --- | --- | --- | --- | --- |
+| ACC-CHG-01 | Lập và duyệt bút toán thủ công | ACC-MF-01 | `acc_entries`, `acc_entry_lines`, `acc_postings`, `acc_reversals` | G0-2, 4, 11 |
+| ACC-CHG-02 | Ghi nhận công nợ từ hóa đơn | ACC-MF-02 | `acc_account_mappings`, `acc_posting_requests`, `acc_open_items` | G0-1, 7 |
+| ACC-CHG-03 | Duyệt chi trả công nợ nhà cung cấp | ACC-MF-03 | `acc_payment_requests`, `acc_payment_items`, `acc_payment_proofs` | G0-4, 6, 7 |
+| ACC-CHG-04 | Đối soát sao kê ngân hàng | ACC-MF-04 | `acc_bank_accounts`, `acc_bank_statements`, `acc_bank_lines`, `acc_match_groups`, `acc_match_items` | G0-2, 3 |
+| ACC-CHG-05 | Khóa kỳ và báo cáo nội bộ | ACC-MF-05 | `acc_close_checks`, `acc_snapshots`, `acc_snapshot_lines`, `acc_reports` | G0-1, 5 |
+| ACC-CHG-06 | AI-01: Xếp hạng phương án đối soát | ACC-MF-06 | `acc_ai_models`, `acc_ai_requests`, `acc_ai_decisions` | G0-8 |
+| ACC-CHG-07 | AI-02: Dự báo dòng tiền | ACC-MF-07 | `acc_ai_models`, `acc_ai_requests`, `acc_ai_decisions` | G0-8, 9 |
+
+Bấm vào từng dòng dưới đây để xem khai báo đầy đủ. Các đường dẫn `docs/...` và `ml/...` nằm trong [repo làm việc của nhóm](https://github.com/Yud63/Web-Development); "ERD mục n" là các mục trong [ERD.md](https://github.com/Yud63/Web-Development/blob/main/docs/design/ERD.md). Dẫn chứng Odoo lấy từ tài liệu bản 18.0.
+
+<details>
+<summary><b>ACC-CHG-01: Lập và duyệt bút toán thủ công</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-01 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-01, ACC-MF-01, ACC-AC-01, ACC-RQ-CORE-01
@@ -86,7 +254,10 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **AI:** Không.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
 
-## ACC-CHG-02: Ghi nhận công nợ từ hóa đơn
+</details>
+
+<details>
+<summary><b>ACC-CHG-02: Ghi nhận công nợ từ hóa đơn</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-02 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-02, ACC-MF-02, ACC-AC-02, ACC-RQ-CORE-02
@@ -105,7 +276,10 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **AI:** Không.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
 
-## ACC-CHG-03: Duyệt chi trả công nợ nhà cung cấp
+</details>
+
+<details>
+<summary><b>ACC-CHG-03: Duyệt chi trả công nợ nhà cung cấp</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-03 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-03, ACC-MF-03, ACC-AC-03, ACC-RQ-CORE-03
@@ -124,7 +298,10 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **AI:** Không.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
 
-## ACC-CHG-04: Đối soát sao kê ngân hàng
+</details>
+
+<details>
+<summary><b>ACC-CHG-04: Đối soát sao kê ngân hàng</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-04 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-04, ACC-MF-04, ACC-AC-04, ACC-RQ-CORE-04
@@ -143,7 +320,10 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **AI:** Phần gợi ý AI ở ACC-CHG-06.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
 
-## ACC-CHG-05: Khóa kỳ và báo cáo nội bộ
+</details>
+
+<details>
+<summary><b>ACC-CHG-05: Khóa kỳ và báo cáo nội bộ</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-05 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-05, ACC-MF-05, ACC-AC-05, ACC-RQ-CORE-05
@@ -162,7 +342,10 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **AI:** Phần dự báo ở ACC-CHG-07.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
 
-## ACC-CHG-06: AI-01: Xếp hạng phương án đối soát
+</details>
+
+<details>
+<summary><b>ACC-CHG-06: AI-01: Xếp hạng phương án đối soát</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-06 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-06, ACC-MF-06, ACC-AC-06, ACC-AI-01-RQ-01 đến RQ-10
@@ -181,7 +364,10 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **AI:** Xem `ml/acc_ai_01_recon/`. Chưa có dữ liệu, checkpoint hay kết quả đo. Bằng chứng không gọi API ngoài: chưa có.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
 
-## ACC-CHG-07: AI-02: Dự báo dòng tiền
+</details>
+
+<details>
+<summary><b>ACC-CHG-07: AI-02: Dự báo dòng tiền</b></summary>
 
 - **Mã thay đổi / người phụ trách:** ACC-CHG-07 / chưa phân công
 - **FR, MF, AC liên quan:** ACC-FR-07, ACC-MF-07, ACC-AC-07, ACC-AI-02-RQ-01 đến RQ-10
@@ -199,3 +385,5 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 - **Triển khai, smoke test, khôi phục:** Theo `docs/setup/README.md` mục 6. Smoke test: chạy lại ca chính ở dòng "Kiểm tra theo AC". Khôi phục: quay về bản code trước, giữ nguyên bảng mới.
 - **AI:** Xem `ml/acc_ai_02_cashflow/`. Chưa có dữ liệu, checkpoint hay kết quả đo. Bằng chứng không gọi API ngoài: chưa có.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
+
+</details>
