@@ -1,6 +1,6 @@
 # Khai báo custom Accounting
 
-Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Mới có code Phần 1 (đơn vị và phân quyền, 25-26/12/2026) và Phần 2 (tiền tệ, đánh số chứng từ, 27/12/2026) của ACC-CHG-00; các mục còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
+Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Mới có code Phần 1 đến Phần 4 của ACC-CHG-00 (25-27/12/2026); các mục còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
 
 Trước khi code một mục: điền người phụ trách, chốt các câu G0 mà mục đó nhắc tới, rồi Leader duyệt.
 
@@ -8,20 +8,22 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
 
 ## ACC-CHG-00: Nền chung: đơn vị, tài khoản, kỳ, tiền, quyền, nhật ký
 
-- **Mã thay đổi / người phụ trách:** ACC-CHG-00 / Phần 1 (đơn vị, thành viên, phân quyền): Duy. Phần 2 (tiền tệ, đánh số chứng từ): Duyen. Phần 3 đến 5: chưa phân công
+- **Mã thay đổi / người phụ trách:** ACC-CHG-00 / Phần 1 (đơn vị, thành viên, phân quyền): Duy. Phần 2 (tiền tệ, đánh số chứng từ): Duyen. Phần 3 (tài khoản, kỳ kế toán): Dung. Phần 4 (nhật ký thao tác, outbox): Khai. Phần 5 (giao diện chung, kiểm thử): Phat
 - **FR, MF, AC liên quan:** Nền cho ACC-FR-01 đến ACC-FR-07; mục 3, 4, 8 của yêu cầu
 - **Phần mềm tham khảo và hành vi được dẫn chứng:** Odoo 18, [Accounting cheat sheet](https://www.odoo.com/documentation/18.0/applications/finance/accounting/get_started/cheat_sheet.html), mục Chart of accounts: tài khoản có loại và số dư tính từ các dòng bút toán.
 - **Phần giữ nguyên từ nguồn / phần cần xác nhận:** Giữ: số dư = Nợ trừ Có. Cần xác nhận: chuẩn kế toán và danh sách tài khoản (G0-1), số lẻ và làm tròn (G0-2), tỷ giá (G0-3), số dư đầu kỳ (G0-12).
 - **Phạm vi đợt này; phần chưa triển khai:**
   - Đã làm (Phần 1): đơn vị, thành viên, 9 quyền, 3 vai trò, kiểm tra quyền theo đơn vị, 2 trang chỉ đọc, dữ liệu mẫu, kiểm thử.
   - Đã làm (Phần 2): `Money`, `Sequences`, `DocumentType`, model và seeder tiền tệ, migration `2026_12_26_020000_create_acc_currencies_and_sequences_tables.php` thêm `acc_currencies` và `acc_sequences`, ca kiểm thử `money_sequences.php` và `concurrency.php`. Số lẻ và làm tròn chờ duyệt G0-2, G0-3.
-  - Chưa làm, vẫn thuộc ACC-CHG-00: tài khoản, kỳ kế toán, nhật ký (audit), outbox, giao diện chung.
+  - Phần 3 (tài khoản, kỳ kế toán): code đã vào `main` qua PR #3, tài liệu sẽ bổ sung ở PR riêng.
+  - Đã làm (Phần 4): bảng `acc_audits` (chỉ thêm, không sửa/xóa), bảng `acc_outbox`, lớp `Audit` & `Outbox`, job `DispatchOutboxEvent` (bỏ qua khi đang `processing`, thu hồi khi `processing` quá 10 phút, quá 3 lần chuyển `failed`).
+  - Chưa làm, vẫn thuộc ACC-CHG-00: giao diện chung (Phần 5).
   - Ngoài phạm vi: màn hình tạo đơn vị và gán thành viên, đánh giá lại tỷ giá.
 - **Route, request/response và lỗi:** GET `/modules/accounting/units` (danh sách đơn vị của người đang đăng nhập), GET `/modules/accounting/units/{unit}` (chi tiết). Lỗi: chưa đăng nhập thì chuyển về trang đăng nhập; không có `access Accounting` hoặc thiếu quyền thao tác trả 403; đơn vị của người khác và đơn vị không tồn tại trả 404 giống hệt nhau; phân hệ bị tắt trả 404. Đơn vị và thành viên nạp bằng seeder.
 - **Vai trò, permission, phạm vi:** 9 permission và 3 vai trò theo bảng trong `docs/design/API.md`, khai báo trong code tại `Enums/UnitRole.php`. **Ma trận là bản tạm, chưa duyệt (G0-4, G0-6).** Vai trò của từng người ở từng đơn vị lưu ở `acc_unit_members`; không gán 3 vai trò spatie trực tiếp cho người dùng, vì vai trò spatie áp dụng cho mọi đơn vị. Tạm thời chưa duyệt: Super Admin thấy mọi đơn vị (G0-13); đơn vị ngừng hoạt động vẫn xem được (G0-14).
-- **Bảng, khóa, trạng thái, dữ liệu gốc:** `docs/design/ERD.md` mục 1. Đã tạo: `acc_units`, `acc_unit_members`; các bảng khác của mục 1 chưa tạo. Accounting giữ tài khoản và kỳ. `acc_units` là tạm, chờ thống nhất vì code nền chưa có bảng đơn vị.
-- **Migration, dữ liệu cũ, phục hồi:** `2026_12_26_010000_create_acc_units_tables.php`, chỉ thêm 2 bảng. Khóa ngoại dùng `noActionOnDelete()`, lý do ở `docs/design/ERD.md`. Chưa có dữ liệu cũ. Khôi phục: sao lưu database trước khi chạy; rollback xóa bảng `acc_*` chỉ dùng trên máy cá nhân.
-- **Service, event/job, queue, timeout, retry, idempotency:** Đã có: `UnitAccess` (`unitsFor`, `find`, `allows`, `authorize`) và trait `BelongsToUnit` (`visibleTo`) để các phần sau gọi lại; đọc database mỗi lần gọi nên thu hồi quyền có hiệu lực ngay. Chưa có: `Money`, `Ledger`, `Audit`, `Outbox`. Dự kiến: job gửi outbox chạy queue `default`, thử lại có giới hạn, chống trùng bằng `event_id`.
+- **Bảng, khóa, trạng thái, dữ liệu gốc:** `docs/design/ERD.md` mục 1. Đã tạo: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`. Accounting giữ tài khoản và kỳ. `acc_units` là tạm, chờ thống nhất vì code nền chưa có bảng đơn vị.
+- **Migration, dữ liệu cũ, phục hồi:** `2026_12_26_010000_create_acc_units_tables.php` (2 bảng) và `2026_12_26_020000_create_acc_audits_and_outbox_tables.php` (2 bảng). Khóa ngoại dùng `noActionOnDelete()`, lý do ở `docs/design/ERD.md`. Chưa có dữ liệu cũ. Khôi phục: sao lưu database trước khi chạy; rollback xóa bảng `acc_*` chỉ dùng trên máy cá nhân.
+- **Service, event/job, queue, timeout, retry, idempotency:** Đã có: `UnitAccess` (`unitsFor`, `find`, `allows`, `authorize`), trait `BelongsToUnit` (`visibleTo`), `Audit` (`record`, `forUnit`), `Outbox` (`enqueue` trong transaction + `DB::afterCommit`), `DispatchOutboxEvent` (queue `default`, khóa dòng `lockForUpdate()`, bỏ qua khi đang `processing`, thu hồi về `pending` nếu `processing` quá 10 phút, tối đa 3 lần thử thì `failed`, chống trùng bằng `event_id`). Việc thu hồi cần `DB_QUEUE_RETRY_AFTER` lớn hơn 600 giây; `docs/setup/env.example` đang đặt 1500. Chưa có: `Ledger`.
 - **Config/env mới:** Không.
 - **Module phụ thuộc; hợp đồng tích hợp:** Không phụ thuộc module khác.
 - **Kiểm tra theo AC:** Phần 1 là nền, chưa hoàn thành AC nào.
@@ -30,6 +32,7 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
   - SQL Server, máy thử trên Linux, 25/12/2026: **code nền gốc không migrate được**, do khóa ngoại ở phần AI và phần bài mẫu (Training). Trên bản sao đã sửa các khóa ngoại đó, 19 ca của nhóm đạt nhưng `tests/Training/verify.php` của code nền vẫn lỗi. Nhóm không sửa code nền; cần báo giảng viên.
   - Chưa kiểm tra, chờ các phần sau: tiền không dùng float; kỳ chồng ngày bị chặn.
   - Phần 2, MySQL, máy Duyen (Windows, Docker), 27/12/2026: `Modules/Accounting/Tests/verify.php` đạt 28 ca, 0 ca lỗi, 118 phép kiểm tra; `Tests/concurrency.php` PASS, 8 tiến trình, 200/200 số khác nhau. PostgreSQL và SQL Server chưa kiểm thử Phần 2.
+  - Phần 4 ghép với Phần 1, 2, 3, máy thử trên Linux, 27/12/2026: 45 ca `PASS` trên MySQL và PostgreSQL. Thử worker tắt giữa chừng: sự kiện được thu hồi và chạy lại trên cả hai. Chưa chạy SQL Server.
 - **Triển khai, smoke test, khôi phục:** Theo `docs/setup/README.md` mục 6. Smoke test: chạy `Modules/Accounting/Tests/verify.php`, rồi mở `/modules/accounting/units`. Khôi phục: quay về bản code trước, giữ nguyên bảng mới.
 - **AI:** Không.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR

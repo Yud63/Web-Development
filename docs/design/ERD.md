@@ -1,6 +1,6 @@
 # ERD phân hệ Kế toán
 
-Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
+Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
 
 ## Quy ước chung
 
@@ -32,7 +32,7 @@ erDiagram
 | `acc_periods` | unit_id, fiscal_year, period_no, start_date, end_date, status, version | unique(unit_id, fiscal_year, period_no). Các kỳ không chồng ngày |
 | `acc_sequences` | unit_id, fiscal_year, doc_type, next_no | unique(unit_id, fiscal_year, doc_type) |
 | `acc_audits` | unit_id, actor_id, subject_type, subject_id, event, from_status, to_status, reason, created_at | Chỉ thêm, không sửa. index(subject_type, subject_id) |
-| `acc_outbox` | event_id, topic, payload, status, attempts, last_error | unique(event_id). Ghi cùng transaction với nghiệp vụ, worker gửi sau |
+| `acc_outbox` | event_id, topic, payload, status, attempts, last_error, available_at, sent_at | unique(event_id). Ghi cùng transaction với nghiệp vụ, worker gửi sau; bỏ qua khi đang `processing`, quá 10 phút thu hồi về `pending`, quá 3 lần chuyển `failed` |
 
 ## 2. Bút toán (ACC-MF-01)
 
