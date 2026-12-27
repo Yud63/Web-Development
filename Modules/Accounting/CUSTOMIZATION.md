@@ -1,6 +1,30 @@
 # Khai báo custom Accounting
 
-Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Mới có code Phần 1 đến Phần 4 của ACC-CHG-00 (25-27/12/2026); các mục còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
+## Giai đoạn 1 · Phần 5 — Khung giao diện và kiểm thử
+
+**Phụ trách:** Phát. Phạm vi ACC-CHG-00, giao diện dùng chung cho ACC-MF-01 đến ACC-MF-05.
+
+Trang tổng quan hiển thị đơn vị hiện tại, vai trò của người dùng và các chức năng được cấp quyền. Trên màn hình nhỏ (960px trở xuống), menu mặc định đóng và mở khi bấm nút Menu. Chức năng chưa có đường dẫn hiển thị “Đang làm” và không có liên kết.
+
+Các trang tổng quan, danh sách và chi tiết đơn vị dùng chung `accounting::layout`. Trang con đặt nội dung trong `@section('page')`. Ba thành phần dùng chung là `<x-accounting::table>`, `<x-accounting::status />` và `<x-accounting::messages />`. Khung tự hiển thị thông báo.
+
+Giữ nguyên kiểm tra quyền trong `Navigation.php` và `CurrentUnit.php`, layout của ERP.Core, `Routes/web.php` và trang bài mẫu. Phần giao diện không thay đổi cấu trúc cơ sở dữ liệu.
+
+### Kiểm thử Phần 5
+
+Chạy `php Modules/Accounting/Tests/verify.php` với 9 ca giao diện và 19 ca đơn vị, phân quyền.
+
+| Hệ quản trị | Kết quả |
+| --- | --- |
+| MySQL | Đạt 28/28 ca, 121 phép kiểm tra |
+| PostgreSQL 15.20 | Đạt 28/28 ca, 121 phép kiểm tra |
+| SQL Server 2022 | Chưa chạy được bộ kiểm thử Accounting do lỗi migration của code nền |
+
+SQL Server kết nối thành công nhưng dừng ở `2026_12_14_010000_create_ai_tables` do lỗi cú pháp `ON DELETE RESTRICT`. Nhóm sẽ xử lý sau khi đủ 5 phần và chạy lại bộ kiểm thử Accounting.
+
+---
+
+Theo mẫu mục 4 của CUSTOMIZATION_GUIDE.md. Trạng thái: **bản nháp, chưa duyệt**. Mới có code 5 phần của ACC-CHG-00 (25-27/12/2026); các mục còn lại chưa có code. Thiết kế chi tiết nằm trong `docs/design/`, câu hỏi `G0-số` nằm trong `docs/g0/G0_QUESTIONS.md` của repo nhóm.
 
 Trước khi code một mục: điền người phụ trách, chốt các câu G0 mà mục đó nhắc tới, rồi Leader duyệt.
 
@@ -17,7 +41,8 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
   - Đã làm (Phần 2): `Money`, `Sequences`, `DocumentType`, model và seeder tiền tệ, migration `2026_12_26_020000_create_acc_currencies_and_sequences_tables.php` thêm `acc_currencies` và `acc_sequences`, ca kiểm thử `money_sequences.php` và `concurrency.php`. Số lẻ và làm tròn chờ duyệt G0-2, G0-3.
   - Phần 3 (tài khoản, kỳ kế toán): code đã vào `main` qua PR #3, tài liệu sẽ bổ sung ở PR riêng.
   - Đã làm (Phần 4): bảng `acc_audits` (chỉ thêm, không sửa/xóa), bảng `acc_outbox`, lớp `Audit` & `Outbox`, job `DispatchOutboxEvent` (bỏ qua khi đang `processing`, thu hồi khi `processing` quá 10 phút, quá 3 lần chuyển `failed`).
-  - Chưa làm, vẫn thuộc ACC-CHG-00: giao diện chung (Phần 5).
+  - Đã làm (Phần 5): trang tổng quan, menu theo quyền, bộ chọn đơn vị, thành phần giao diện dùng chung; chi tiết ở đầu tài liệu.
+  - Chưa làm, vẫn thuộc ACC-CHG-00: chạy kiểm thử trên SQL Server.
   - Ngoài phạm vi: màn hình tạo đơn vị và gán thành viên, đánh giá lại tỷ giá.
 - **Route, request/response và lỗi:** GET `/modules/accounting/units` (danh sách đơn vị của người đang đăng nhập), GET `/modules/accounting/units/{unit}` (chi tiết). Lỗi: chưa đăng nhập thì chuyển về trang đăng nhập; không có `access Accounting` hoặc thiếu quyền thao tác trả 403; đơn vị của người khác và đơn vị không tồn tại trả 404 giống hệt nhau; phân hệ bị tắt trả 404. Đơn vị và thành viên nạp bằng seeder.
 - **Vai trò, permission, phạm vi:** 9 permission và 3 vai trò theo bảng trong `docs/design/API.md`, khai báo trong code tại `Enums/UnitRole.php`. **Ma trận là bản tạm, chưa duyệt (G0-4, G0-6).** Vai trò của từng người ở từng đơn vị lưu ở `acc_unit_members`; không gán 3 vai trò spatie trực tiếp cho người dùng, vì vai trò spatie áp dụng cho mọi đơn vị. Tạm thời chưa duyệt: Super Admin thấy mọi đơn vị (G0-13); đơn vị ngừng hoạt động vẫn xem được (G0-14).
@@ -33,6 +58,7 @@ Dẫn chứng Odoo lấy từ tài liệu bản 18.0, đọc theo bản nguồn 
   - Chưa kiểm tra, chờ các phần sau: tiền không dùng float; kỳ chồng ngày bị chặn.
   - Phần 2, MySQL, máy Duyen (Windows, Docker), 27/12/2026: `Modules/Accounting/Tests/verify.php` đạt 28 ca, 0 ca lỗi, 118 phép kiểm tra; `Tests/concurrency.php` PASS, 8 tiến trình, 200/200 số khác nhau. PostgreSQL và SQL Server chưa kiểm thử Phần 2.
   - Phần 4 ghép với Phần 1, 2, 3, máy thử trên Linux, 27/12/2026: 45 ca `PASS` trên MySQL và PostgreSQL. Thử worker tắt giữa chừng: sự kiện được thu hồi và chạy lại trên cả hai. Chưa chạy SQL Server.
+  - Cả 5 phần ghép lại, máy thử trên Linux, 27/12/2026: 54 ca `PASS`, 266 phép kiểm tra trên cả MySQL và PostgreSQL; `Tests/concurrency.php` PASS 200/200; `tests/Training/verify.php` của code nền PASS trên MySQL. Chưa chạy SQL Server.
 - **Triển khai, smoke test, khôi phục:** Theo `docs/setup/README.md` mục 6. Smoke test: chạy `Modules/Accounting/Tests/verify.php`, rồi mở `/modules/accounting/units`. Khôi phục: quay về bản code trước, giữ nguyên bảng mới.
 - **AI:** Không.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
