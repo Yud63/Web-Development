@@ -74,6 +74,32 @@ Chi tiết từng phần:
 | 4 | `acc_audits`, `acc_outbox` | `Audit`, `Outbox`, `DispatchOutboxEvent` | 8 ca, `audit_outbox.php` |
 | 5 | Không có | `OverviewController`, `CurrentUnit`, `Navigation`, layout và 3 thành phần dùng chung | 9 ca, `ui.php` |
 
+### Cấu trúc thư mục
+
+Các file nhóm thêm vào `Modules/Accounting/`, số trong ngoặc là phần phụ trách:
+
+```text
+Modules/Accounting/
+├── CUSTOMIZATION.md             Tài liệu này
+├── Contracts/                   Giao diện gửi sự kiện (4)
+├── Database/
+│   ├── Migrations/              4 file, tạo 8 bảng (1, 2, 3, 4)
+│   └── Seeders/                 Quyền và đơn vị mẫu (1), tiền tệ (2), tài khoản và kỳ (3)
+├── Enums/                       Quyền, vai trò (1), chứng từ (2), tài khoản, kỳ (3), sự kiện (4)
+├── Exceptions/                  Lỗi nghiệp vụ dùng chung (3)
+├── Http/Controllers/            Trang đơn vị (1), trang tổng quan (5)
+├── Jobs/                        Gửi sự kiện ở chế độ nền (4)
+├── Models/                      7 model và điều kiện lọc theo đơn vị (1, 2, 3, 4)
+├── Providers/                   Đăng ký route, view, migration của phân hệ (1)
+├── Resources/views/             Trang đơn vị (1), khung giao diện và thành phần dùng chung (5)
+├── Routes/accounting.php        4 đường dẫn của nhóm (1, 5)
+├── Services/                    Kiểm tra quyền (1), cấp số (2), tài khoản và kỳ (3), nhật ký và sự kiện (4)
+├── Support/                     Kiểu tiền (2), tài khoản mặc định (3), menu, chọn đơn vị, hướng dẫn lỗi (5)
+└── Tests/                       verify.php, concurrency.php và 5 file ca kiểm thử
+```
+
+`Config/`, `Examples/`, `REQUIREMENTS.md` và `Routes/web.php` là file có sẵn của đề tài, nhóm không sửa.
+
 ### Các bảng đã tạo
 
 ```mermaid
