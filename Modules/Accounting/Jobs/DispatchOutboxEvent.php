@@ -29,7 +29,8 @@ final class DispatchOutboxEvent implements ShouldQueue
 
     public const PROCESSING_TIMEOUT_MINUTES = 10;
 
-    public int $tries = 1;
+    /** Lớn hơn 1 để khi worker tắt giữa chừng, queue chạy lại job và handle() thu hồi sự kiện bị kẹt. */
+    public int $tries = 3;
 
     public function __construct(
         public readonly int $outboxMessageId,
