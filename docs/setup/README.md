@@ -77,6 +77,7 @@ Nạp quyền và dữ liệu mẫu. Cần đủ 4 tài khoản tạo ở mục 
 ```powershell
 docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingPermissionSeeder'
 docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingDemoSeeder'
+docker compose --profile mysql exec -T app php artisan db:seed --class='Modules\Accounting\Database\Seeders\AccountingCurrencySeeder'
 ```
 
 | Tài khoản | Đơn vị | Vai trò |
@@ -91,6 +92,7 @@ Chạy kiểm thử, từng lệnh một. Không bấm trên web trong lúc ch�
 ```powershell
 docker compose --profile mysql exec -T app php Modules/Accounting/Tests/verify.php
 docker compose --profile mysql exec -T app php tests/Training/verify.php
+docker compose --profile mysql exec -T app php Modules/Accounting/Tests/concurrency.php
 ```
 
 Cả hai lệnh phải kết thúc bằng dòng `PASS`. Sau đó đăng nhập tài khoản 01, mở `/modules/accounting/units`: chỉ thấy DEMO-A.
