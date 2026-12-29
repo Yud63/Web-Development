@@ -63,16 +63,49 @@ Code nền cho Super Admin vượt qua mọi kiểm tra Gate. Vì vậy quy tắ
 
 ## Route
 
+### ACC-MF-01 — bút toán (route web Laravel đã khai báo)
+
+Các route dưới đây được khai báo trong `Modules/Accounting/Routes/accounting.php`. Đây là route web trả view hoặc redirect, **không phải API JSON**. Cả nhóm dùng middleware `web`, `module.active:Accounting`, `auth` và `can:access Accounting`. Các route có `{entry}` dùng `whereUuid('entry')`; mã không đúng định dạng không khớp route và trả 404.
+
+| Method | Đường dẫn | Tên route | Chức năng và quyền/điều kiện trong controller | Kết quả |
+| --- | --- | --- | --- | --- |
+| GET | `/modules/accounting/entries` | `modules.accounting.entries.index` | Danh sách theo đơn vị do `CurrentUnit` chọn; gọi `UnitAccess::authorize(..., View)`. Query `status` được đổi bằng `EntryStatus::tryFrom`; trạng thái không hợp lệ không lọc danh sách. | View `accounting::entries.index`; 20 dòng mỗi trang, giữ query string. Đơn vị hiện tại không có thì 404; thiếu quyền xem thì 403. |
+| GET | `/modules/accounting/entries/create` | `modules.accounting.entries.create` | Mở form lập; lấy đơn vị hiện tại và gọi `UnitAccess::authorize(..., CreateEntries)`. | View `accounting::entries.form` với loại `manual`, tài khoản đang hoạt động/có thể hạch toán và UUID làm `idempotency_key`. |
+| POST | `/modules/accounting/entries` | `modules.accounting.entries.store` | Gọi `EntryService::create` với user, `unit_id`, dữ liệu đã kiểm tra, key và loại. Controller không tự chuyển trạng thái. | Thành công: redirect tới chi tiết, status `Đã lưu bản nháp.` `AccountingException`: quay lại kèm input và thông báo lỗi. |
+| GET | `/modules/accounting/entries/{entry}` | `modules.accounting.entries.show` | Tìm trong `Entry::visibleTo()` rồi gọi `UnitAccess::authorize(..., View)`. | View `accounting::entries.show`. Không tìm thấy/không hiển thị trong phạm vi: 404; thiếu quyền xem: 403. |
+| GET | `/modules/accounting/entries/{entry}/edit` | `modules.accounting.entries.edit` | Tìm và authorize quyền xem; sau đó chỉ cho người lập sửa khi `status->editable()` (draft/rejected). | View form sửa; nếu không phải người lập hoặc trạng thái không cho sửa: 403; không tìm thấy/ngoài phạm vi: 404. |
+| PUT | `/modules/accounting/entries/{entry}` | `modules.accounting.entries.update` | Gọi `EntryService::update` với user, entry, `version` và dữ liệu đã kiểm tra. | Thành công: redirect chi tiết, status `Đã lưu thay đổi.`; `AccountingException`: quay lại kèm input và lỗi. |
+| POST | `/modules/accounting/entries/{entry}/submit` | `modules.accounting.entries.submit` | Gọi `EntryService::submit` với user, entry và `version`. | Thành công: redirect chi tiết, status `Đã gửi duyệt.`; `AccountingException`: quay lại kèm input và lỗi. |
+| POST | `/modules/accounting/entries/{entry}/cancel` | `modules.accounting.entries.cancel` | Gọi `EntryService::cancel` với user, entry, `version` và `reason`. | Thành công: redirect chi tiết, status `Đã hủy bút toán.`; `AccountingException`: quay lại kèm input và lỗi. |
+| POST | `/modules/accounting/entries/{entry}/approve` | `modules.accounting.entries.approve` | Gọi `PostingService::approve` với user, entry và `version`; controller lấy entry từ kết quả service. | Thành công: redirect chi tiết, status `Đã ghi sổ.`; `AccountingException`: quay lại kèm input và lỗi. |
+| POST | `/modules/accounting/entries/{entry}/reject` | `modules.accounting.entries.reject` | Gọi `PostingService::reject` với user, entry, `version` và `reason`. | Thành công: redirect chi tiết, status `Đã từ chối.`; `AccountingException`: quay lại kèm input và lỗi. |
+
+#### Dữ liệu request và kiểm tra
+
+| Route | Dữ liệu được controller kiểm tra |
+| --- | --- |
+| GET danh sách | `status` là query tùy chọn; controller dùng `EntryStatus::tryFrom()` và không áp dụng bộ lọc nếu giá trị không khớp enum. |
+| POST tạo | `unit_id`: required, integer, min 1; `type`: required, chỉ `manual` hoặc `opening`; `idempotency_key`: required, UUID. |
+| POST tạo và PUT sửa | `entry_date`: required, `date_format:Y-m-d`; `description`: required string, tối đa 500; `document_ref`: required string, tối đa 100; `document_date`: required, `date_format:Y-m-d`; `lines`: array required, 1–100 dòng sau khi controller loại dòng trống; `lines.*.account_id`: required integer min 1; `debit`/`credit`: nullable string, `^\d{1,16}(\.\d{1,2})?$`; `partner_type`: nullable, chỉ `customer` hoặc `supplier`; `partner_name`: nullable string, tối đa 200; `lines.*.description`: nullable string, tối đa 500. |
+| PUT sửa và mọi POST thao tác trên entry | `version`: required integer min 1. |
+| POST hủy và POST từ chối | Ngoài `version`, `reason`: required string, tối đa 500. |
+
+Controller loại dòng mà `account_id`, `debit` và `credit` đều trống rồi đánh lại chỉ số trước validation. Form hiển thị tối thiểu hai dòng, nhưng quy tắc `lines` trong controller chấp nhận tối thiểu một dòng; điều kiện nghiệp vụ sâu hơn không được suy ra từ quy tắc này. Form gửi CSRF token; POST/PUT được bảo vệ bởi middleware `web`.
+
+#### Quyền hiển thị thao tác và kết quả
+
+`index` và `show` kiểm tra quyền xem theo đơn vị; `create` kiểm tra quyền lập. `edit` kiểm tra quyền xem, người lập và trạng thái editable. Trên trang chi tiết, controller chỉ bật `edit` cho người lập ở trạng thái editable; `submit` cho người lập khi draft; `approve` cho người có quyền duyệt khi submitted và không phải người lập; `reject` cho người có quyền duyệt khi submitted. Nút hủy dùng cùng cờ hiển thị `submit` trong view. Các thao tác ghi ủy quyền user và kiểm tra version/trạng thái cho service; không mô tả thêm quy tắc nội bộ của service ở đây.
+
+`EntryController::attempt()` redirect thành công tới route chi tiết và đưa thông báo status vào session. Khi service ném `AccountingException`, controller quay về trang trước với input và `accounting_error` gồm mã/lời nhắn; lỗi validation được Laravel trả về form theo cơ chế web thông thường. Không có response JSON trong các route này. View có kiểm tra `Route::has()` cho nút lập bút toán đảo, nhưng `Routes/accounting.php` hiện **chưa khai báo** route `/entries/{entry}/reverse`.
+
+### Các route khác
+
 | Luồng | Method và đường dẫn | Việc | Quyền |
 | --- | --- | --- | --- |
 | Nền (CHG-00) | GET `/units` | Danh sách đơn vị của mình và vai trò tại đó. **Đã có code** | access Accounting |
 | Nền (CHG-00) | GET `/units/{unit}` | Tên, tiền hạch toán, múi giờ, trạng thái. **Đã có code** | view |
-| MF-01 | GET `/entries`, GET `/entries/{id}` | Danh sách, chi tiết | view |
-| MF-01 | POST `/entries`, PUT `/entries/{id}` | Lập, sửa bản nháp | entries.create |
-| MF-01 | POST `/entries/{id}/submit`, `/cancel` | Gửi duyệt, hủy nháp | entries.create |
-| MF-01 | POST `/entries/{id}/approve`, `/reject` | Duyệt ghi sổ, từ chối | entries.approve |
-| MF-01 | POST `/entries/{id}/reverse` | Lập bút toán đảo (vẫn phải duyệt) | entries.create |
-| MF-01 | GET `/ledger` | Sổ tài khoản theo kỳ | view |
+| MF-01 (thiết kế, chưa khai báo) | POST `/entries/{entry}/reverse` | Lập bút toán đảo (vẫn phải duyệt) | entries.create |
+| MF-01 (thiết kế, chưa khai báo) | GET `/ledger` | Sổ tài khoản theo kỳ | view |
 | MF-02 | GET `/posting-requests`, GET `/posting-requests/{id}` | Yêu cầu từ hóa đơn | view |
 | MF-02 | POST `/posting-requests/{id}/retry` | Xử lý lại sau khi bổ sung tài khoản | entries.create |
 | MF-02 | GET `/open-items` | Công nợ phải thu, phải trả | view |
