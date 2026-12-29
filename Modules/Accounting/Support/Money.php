@@ -67,6 +67,16 @@ final class Money
         return (string) $this->amount->toScale(4);
     }
 
+    /** Dạng đọc trên màn hình, ví dụ 1.500.000. */
+    public function format(): string
+    {
+        [$whole, $decimals] = array_pad(explode('.', (string) $this->amount->abs()), 2, null);
+
+        return ($this->amount->isNegative() ? '-' : '')
+            .preg_replace('/\B(?=(\d{3})+$)/', '.', $whole)
+            .($decimals === null ? '' : ",$decimals");
+    }
+
     public function __toString(): string
     {
         return (string) $this->amount;
