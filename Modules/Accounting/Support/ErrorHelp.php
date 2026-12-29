@@ -22,6 +22,13 @@ final class ErrorHelp
         'duplicate_proof' => 'Kiểm tra lại số tham chiếu, bằng chứng này đã được dùng.',
         'over_matched' => 'Giảm số tiền ghép xuống không quá phần chưa ghép.',
         'currency_mismatch' => 'Chọn các dòng có cùng loại tiền.',
+        'invalid_line' => 'Sửa dòng được nêu trong thông báo rồi lưu lại.',
+        'document_required' => 'Nhập số và ngày của chứng từ gốc.',
+        'partner_required' => 'Nhập khách hàng hoặc nhà cung cấp cho dòng tài khoản 131, 331.',
+        'reason_required' => 'Nhập lý do rồi thực hiện lại.',
+        'opening_exists' => 'Xem lại bút toán số dư đầu kỳ đã có của đơn vị.',
+        'already_reversed' => 'Mở bút toán gốc để xem bút toán đảo đã có.',
+        'not_reversible' => 'Chỉ đảo được bút toán đã ghi sổ.',
     ];
 
     public static function next(string $code): string

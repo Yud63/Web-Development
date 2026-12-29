@@ -1,6 +1,6 @@
 # ERD phân hệ Kế toán
 
-Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
+Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`, `acc_entries`, `acc_entry_lines`, `acc_postings`, `acc_reversals`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
 
 ## Quy ước chung
 
@@ -26,7 +26,7 @@ erDiagram
 | Bảng | Cột chính | Ràng buộc |
 | --- | --- | --- |
 | `acc_units` | code, name, base_currency, timezone, is_active | unique(code). `base_currency` chưa có khóa ngoại vì `acc_currencies` chưa tạo |
-| `acc_unit_members` | unit_id, user_id, role | unique(unit_id, user_id, role); index(user_id). role: `staff`, `chief`, `controller` |
+| `acc_unit_members` | unit_id, user_id, role, approval_limit (trống là không giới hạn) | unique(unit_id, user_id, role); index(user_id). role: `staff`, `chief`, `controller` |
 | `acc_currencies` | code, name, precision | khóa chính là code |
 | `acc_accounts` | unit_id, code, name, type, normal_side, parent_id, is_postable, is_active | unique(unit_id, code). Chỉ hạch toán vào tài khoản `is_postable` `[G0-1]` |
 | `acc_periods` | unit_id, fiscal_year, period_no, start_date, end_date, status, version | unique(unit_id, fiscal_year, period_no). Các kỳ không chồng ngày |
@@ -47,7 +47,7 @@ erDiagram
 
 | Bảng | Cột chính | Ràng buộc |
 | --- | --- | --- |
-| `acc_entries` | unit_id, period_id, entry_date, type (manual, invoice, payment, bank_fee, opening, reversal), description, document_ref, currency, fx_rate, status, version, created_by, idempotency_key | unique(unit_id, created_by, idempotency_key). `entry_date` nằm trong kỳ |
+| `acc_entries` | unit_id, period_id, entry_date, type (manual, invoice, payment, bank_fee, opening, reversal), description, document_ref, document_date, currency, fx_rate, status, version, created_by, idempotency_key, request_hash, reverses_entry_id | unique(unit_id, created_by, idempotency_key). `entry_date` nằm trong kỳ |
 | `acc_entry_lines` | entry_id, line_no, account_id, partner_type, partner_ref, partner_name, description, debit, credit, debit_base, credit_base | unique(entry_id, line_no). Đúng một phía lớn hơn 0 |
 | `acc_postings` | entry_id, unit_id, fiscal_year, entry_no, posted_by, posted_at | **unique(entry_id)**; unique(unit_id, fiscal_year, entry_no) |
 | `acc_reversals` | original_entry_id, reversal_entry_id, reason | unique(original_entry_id); unique(reversal_entry_id). Chỉ thêm dòng lúc bút toán đảo được ghi sổ `[G0-12]` |
