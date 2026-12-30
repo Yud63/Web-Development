@@ -2,14 +2,14 @@
 
 Phân hệ số 1 của ERP.Core: ghi sổ, theo dõi công nợ, chi trả nhà cung cấp, đối soát ngân hàng, khóa kỳ và báo cáo nội bộ, kèm hai mô hình AI do nhóm tự huấn luyện.
 
-**Hiện tại (27/12/2026):** Giai đoạn 1 (nền chung) đã xong code, còn thiếu kiểm thử trên SQL Server. Năm luồng nghiệp vụ và hai mô hình AI chưa có code.
+**Hiện tại (30/12/2026):** Giai đoạn 1 (nền chung) đã xong code, còn thiếu kiểm thử trên SQL Server. ACC-CHG-01, Phần 5 đã có giao diện, controller, route và kiểm thử giao diện; các service nghiệp vụ là phần phụ thuộc do Duyên và Dũng phụ trách. Các luồng ACC-MF-02 đến ACC-MF-05 và hai mô hình AI chưa có code.
 
 | Mục | Nội dung |
 | --- | --- |
 | 1 đến 3 | Các mô hình sẽ làm, Giai đoạn 1 vừa làm, tổng quan các giai đoạn |
 | 4, 5 | Cách chạy thử, nội dung cần giảng viên xác nhận |
 | 6 | Khai báo ACC-CHG-00 (đã có code), theo mẫu ở mục 4 của [CUSTOMIZATION_GUIDE.md](../../CUSTOMIZATION_GUIDE.md) |
-| 7 | Thiết kế ACC-CHG-01 đến 07 (chưa có code), bấm vào từng dòng để xem chi tiết |
+| 7 | Khai báo ACC-CHG-01 đến 07; Phần 5 của ACC-CHG-01 đã triển khai, bấm vào từng dòng để xem chi tiết |
 
 ## 1. Các mô hình sẽ làm
 
@@ -176,7 +176,7 @@ Xanh lá: đã xong code. Xanh dương: làm tiếp theo.
 | --- | --- | --- |
 | 0 | Chuẩn bị, thiết kế, chốt câu hỏi G0 | Có bản thiết kế, câu hỏi G0 chờ duyệt |
 | 1 | Nền chung | Xong code, còn SQL Server |
-| 2 | Bút toán (ACC-MF-01) | Tiếp theo |
+| 2 | Bút toán (ACC-MF-01) | Phần 5 đã triển khai, kiểm thử tích hợp MySQL đạt; chưa ghi nhận duyệt hoặc merge |
 | 3 | Công nợ và chi trả (ACC-MF-02, 03) | Chưa làm, cần thống nhất với phân hệ Invoicing |
 | 4 | Đối soát và khóa kỳ (ACC-MF-04, 05) | Chưa làm |
 | 5 | Dữ liệu cho 2 mô hình AI | Chưa làm, chưa có nguồn dữ liệu |
@@ -246,7 +246,7 @@ Trạng thái: đã có code, **các quy tắc đánh dấu G0 chưa được du
 
 ## 7. Thiết kế các thay đổi tiếp theo
 
-Bản nháp, chưa duyệt và **chưa có code**. Bắt đầu làm mục nào thì điền người phụ trách, chốt các câu G0 của mục đó, rồi trưởng nhóm duyệt.
+Bản nháp, chưa duyệt. ACC-CHG-01 giữ nguyên trạng thái phê duyệt; Phần 5 đã triển khai phần giao diện, controller, route và kiểm thử giao diện. Các mục còn lại chưa có code. Bắt đầu làm mục nào thì điền người phụ trách, chốt các câu G0 của mục đó, rồi trưởng nhóm duyệt.
 
 | Mã | Nội dung | Luồng | Bảng dự kiến | Cần chốt trước |
 | --- | --- | --- | --- | --- |
@@ -263,19 +263,34 @@ Bấm vào từng dòng dưới đây để xem khai báo đầy đủ. Các đ�
 <details>
 <summary><b>ACC-CHG-01: Lập và duyệt bút toán thủ công</b></summary>
 
-- **Mã thay đổi / người phụ trách:** ACC-CHG-01 / chưa phân công
+- **Trạng thái:** Phần 5 đã triển khai; chưa ghi nhận trưởng nhóm duyệt hoặc merge.
+- **Mã thay đổi / người phụ trách:** ACC-CHG-01 / Phát (Phần 5: giao diện, controller, route và kiểm thử giao diện).
 - **FR, MF, AC liên quan:** ACC-FR-01, ACC-MF-01, ACC-AC-01, ACC-RQ-CORE-01
 - **Phần mềm tham khảo và hành vi được dẫn chứng:** Odoo 18, [Accounting cheat sheet](https://www.odoo.com/documentation/18.0/applications/finance/accounting/get_started/cheat_sheet.html), mục Journal entries: mỗi giao dịch ghi Nợ và Có trên nhiều tài khoản trong một bút toán.
 - **Phần giữ nguyên từ nguồn / phần cần xác nhận:** Giữ: ghi sổ kép. Cần xác nhận: tách người lập và người duyệt, hạn mức (G0-4), sai số cân đối (G0-2), trạng thái từ chối và hủy (G0-11). Nguồn Odoo không chứng minh quy trình duyệt này.
-- **Phạm vi đợt này; phần chưa triển khai:** Làm: lập, gửi duyệt, duyệt, từ chối, đảo, sổ tài khoản. Chưa làm: bút toán định kỳ, nhập hàng loạt.
-- **Route, request/response và lỗi:** Nhóm route MF-01 trong `docs/design/API.md`. Lỗi: `unbalanced`, `period_closed`, `self_approval`, `version_conflict`.
-- **Vai trò, permission, phạm vi:** `entries.create` để lập, `entries.approve` để duyệt; theo đơn vị.
-- **Bảng, khóa, trạng thái, dữ liệu gốc:** ERD mục 2. Mỗi bút toán ghi sổ một lần nhờ `unique(entry_id)` ở `acc_postings`.
-- **Migration, dữ liệu cũ, phục hồi:** Migration mới, chỉ thêm bảng `acc_*`. Chưa có dữ liệu cũ. Khôi phục: sao lưu database trước khi chạy; rollback xóa bảng `acc_*` chỉ dùng trên máy cá nhân.
-- **Service, event/job, queue, timeout, retry, idempotency:** `EntryService`, `PostingService` (dùng chung cho MF-02, 03, 04). Duyệt chạy trực tiếp trong một transaction, không qua queue. Lập bút toán chống trùng bằng idempotency key.
+- **Phạm vi đợt này; phần chưa triển khai:**
+  - **Phạm vi thiết kế chung ACC-CHG-01:** lập, gửi duyệt, duyệt, từ chối, đảo bút toán và sổ tài khoản.
+  - **Phần 5 do Phát phụ trách:** giao diện danh sách, lập/sửa bản nháp, chi tiết và thao tác theo quyền; `EntryController`, `Routes/accounting.php` và kiểm thử giao diện `Tests/cases/entry_ui.php`. Phần này không nhận triển khai service nghiệp vụ, model hoặc schema.
+  - Danh sách theo đơn vị hiện tại, lọc trạng thái và phân trang; form lập/sửa có thêm/xóa dòng, giữ tối thiểu hai dòng, hiển thị tổng Nợ/Có/chênh lệch. Cho phép lưu nháp chưa cân; kiểm tra nghiệp vụ chặn gửi duyệt khi Nợ khác Có.
+  - Chi tiết hiển thị số bút toán, người lập/người duyệt và lý do từ chối. Theo trạng thái/quyền, giao diện có sửa, gửi duyệt, hủy nháp, từ chối, duyệt và ghi sổ; phần sửa/từ chối rồi gửi lại được kiểm thử trong luồng. Khung “Thao tác” chỉ hiện khi có thao tác khả dụng.
+  - Bảng desktop chuyển thành thẻ dưới 800px; đã kiểm tra trình duyệt ở 390×844. Phần 5 chưa triển khai đảo bút toán, sổ tài khoản, bút toán định kỳ hoặc nhập hàng loạt.
+- **Route, request/response và lỗi:** Đây là route web Laravel, không phải API JSON. Route thực tế, tên route, request, điều kiện trong controller và kết quả chuyển hướng được ghi tại mục ACC-MF-01 của `docs/design/API.md`. Mã lỗi nghiệp vụ của thiết kế chung: `unbalanced`, `period_closed`, `self_approval`, `version_conflict`. Controller bắt `AccountingException` cho các thao tác ghi, trả về trang trước kèm input và thông báo lỗi nghiệp vụ.
+- **Vai trò, permission, phạm vi:** Quyền `entries.create` dùng để lập/hủy; `entries.approve` dùng để duyệt/từ chối; phạm vi kiểm tra theo đơn vị. Trong Phần 5, `index` và `show` kiểm tra quyền xem theo đơn vị; `create` kiểm tra quyền lập. `edit` yêu cầu người lập chính chủ và trạng thái cho phép sửa. Trang chi tiết hiển thị nút gửi duyệt cho người lập ở trạng thái nháp; duyệt cho người có quyền duyệt khi đang chờ duyệt và không phải người lập; từ chối cho người có quyền duyệt khi đang chờ duyệt. Kiểm tra cuối cùng của thao tác ghi thuộc service.
+- **Bảng, khóa, trạng thái, dữ liệu gốc:** Dùng model và cấu trúc dữ liệu Phần 1 do Duy phụ trách; tham chiếu ERD mục 2. Mỗi bút toán chỉ được ghi sổ một lần nhờ `unique(entry_id)` tại `acc_postings`. Phần 5 không thay đổi model hoặc schema.
+- **Migration, dữ liệu cũ, phục hồi:** Thiết kế migration mới, chỉ thêm bảng `acc_*`; không có dữ liệu cũ. Sao lưu database trước khi chạy. Khôi phục bằng cách quay về bản code trước và giữ nguyên các bảng mới; rollback xóa bảng `acc_*` chỉ dùng trên máy cá nhân. Phần 5 không thêm hoặc sửa migration.
+- **Service, event/job, queue, timeout, retry, idempotency:** Thiết kế `EntryService` và `PostingService` dùng chung cho MF-02, MF-03, MF-04. Duyệt chạy trực tiếp trong một transaction, không qua queue. Chống tạo bút toán trùng bằng `idempotency_key`. Phần 5 phụ thuộc `EntryService` của Phần 2 (Duyên) cho tạo/sửa/gửi/hủy và `PostingService` của Phần 3 (Dũng) cho từ chối/duyệt ghi sổ; controller chuyển người dùng, dữ liệu và `version` cho các service. Hai service và quy tắc nghiệp vụ backend không thuộc phạm vi công việc của Phát.
 - **Config/env mới:** Không.
-- **Module phụ thuộc; hợp đồng tích hợp:** Không.
-- **Kiểm tra theo AC:** Chưa chạy. AC-01: bút toán cân ghi đúng một lần, bút toán lệch không đổi số dư. RQ-CORE-01: hai người duyệt cùng lúc chỉ ghi một lần; lệch 0,01 bị chặn; kỳ khóa lúc duyệt thì giữ chờ.
+- **Module phụ thuộc; hợp đồng tích hợp:** Phụ thuộc model/schema của Phần 1 (Duy), `EntryService` (Duyên) và `PostingService` (Dũng). Phát không nhận triển khai các service, model, migration hoặc quy tắc nghiệp vụ backend.
+- **Tiêu chí nghiệm thu thiết kế chung (AC-01, RQ-CORE-01):**
+  - Bút toán cân ghi sổ đúng một lần; bút toán lệch không làm đổi số dư.
+  - Hai người duyệt đồng thời chỉ ghi sổ một lần.
+  - Lệch 0,01 bị chặn.
+  - Kỳ bị khóa đúng lúc duyệt thì bút toán giữ trạng thái chờ duyệt.
+  - Đây là tiêu chí thiết kế; chưa có kết quả kiểm thử riêng được ghi nhận cho từng tiêu chí ở đây, nên không đánh dấu các tiêu chí này là PASS.
+- **Kết quả kiểm thử thực tế của Phần 5 (30/12/2026):**
+  - Môi trường Docker, MySQL; đã tích hợp thử `EntryService` và `PostingService` trong local. Chạy `php Modules/Accounting/Tests/verify.php`: 63/63 ca đạt, 0 ca lỗi, 294 phép kiểm tra; riêng `entry_ui` đạt 6/6 ca. Dữ liệu kiểm thử tự động đã rollback.
+  - Trình duyệt với hai tài khoản khác nhau: lập nháp, sửa, chặn gửi khi lệch Nợ/Có, gửi duyệt, từ chối, sửa lại, gửi lại, duyệt và ghi sổ đều thành công. Đã kiểm tra mobile 390×844.
+  - Sau tối ưu responsive, chạy lại MySQL đạt 63/63 ca. Kết quả này chỉ ghi nhận bộ kiểm thử trong môi trường tích hợp local; không khẳng định toàn bộ bộ kiểm thử riêng của các thành viên khác đã được tích hợp. Không ghi nhận kết quả Giai đoạn 2 trên PostgreSQL hoặc SQL Server.
 - **Triển khai, smoke test, khôi phục:** Theo `docs/setup/README.md` mục 6. Smoke test: chạy lại ca chính ở dòng "Kiểm tra theo AC". Khôi phục: quay về bản code trước, giữ nguyên bảng mới.
 - **AI:** Không.
 - **Người review / Leader tích hợp / PR:** Chưa phân công / Duy / chưa có PR
