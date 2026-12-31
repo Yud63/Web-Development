@@ -22,6 +22,7 @@ class ModuleServiceProvider extends ServiceProvider
     {
         $this->loadViewsFrom(__DIR__.'/../Resources/views', 'accounting');
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
-	$this->loadRoutesFrom(__DIR__.'/../Routes/accounting.php');
+        $this->loadRoutesFrom(__DIR__.'/../Routes/accounting.php');
+        $this->loadRoutesFrom(__DIR__.'/../Routes/ledger.php');
     }
 }

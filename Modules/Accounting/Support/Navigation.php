@@ -14,6 +14,7 @@ final class Navigation
     /** [nhãn, mô tả, tên route, quyền]. Route chưa có thì mục hiện "Đang làm" và không bấm được. */
     private const ITEMS = [
         ['Bút toán', 'Lập, duyệt và xem sổ tài khoản', 'modules.accounting.entries.index', P::View],
+        ['Sổ tài khoản', 'Số dư và phát sinh của từng tài khoản', 'modules.accounting.ledger.index', P::View],
         ['Công nợ', 'Ghi nhận công nợ từ hóa đơn', 'modules.accounting.open-items.index', P::View],
         ['Chi trả', 'Đề nghị và duyệt chi nhà cung cấp', 'modules.accounting.payments.index', P::View],
         ['Đối soát ngân hàng', 'Nhập sao kê và ghép với sổ sách', 'modules.accounting.bank.statements.index', P::View],
