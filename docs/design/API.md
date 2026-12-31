@@ -96,7 +96,15 @@ Controller loại dòng mà `account_id`, `debit` và `credit` đều trống r�
 
 `index` và `show` kiểm tra quyền xem theo đơn vị; `create` kiểm tra quyền lập. `edit` kiểm tra quyền xem, người lập và trạng thái editable. Trên trang chi tiết, controller chỉ bật `edit` cho người lập ở trạng thái editable; `submit` cho người lập khi draft; `approve` cho người có quyền duyệt khi submitted và không phải người lập; `reject` cho người có quyền duyệt khi submitted. Nút hủy dùng cùng cờ hiển thị `submit` trong view. Các thao tác ghi ủy quyền user và kiểm tra version/trạng thái cho service; không mô tả thêm quy tắc nội bộ của service ở đây.
 
-`EntryController::attempt()` redirect thành công tới route chi tiết và đưa thông báo status vào session. Khi service ném `AccountingException`, controller quay về trang trước với input và `accounting_error` gồm mã/lời nhắn; lỗi validation được Laravel trả về form theo cơ chế web thông thường. Không có response JSON trong các route này. View có kiểm tra `Route::has()` cho nút lập bút toán đảo, nhưng `Routes/accounting.php` hiện **chưa khai báo** route `/entries/{entry}/reverse`.
+`EntryController::attempt()` redirect thành công tới route chi tiết và đưa thông báo status vào session. Khi service ném `AccountingException`, controller quay về trang trước với input và `accounting_error` gồm mã/lời nhắn; lỗi validation được Laravel trả về form theo cơ chế web thông thường. Không có response JSON trong các route này.
+
+Ba route dưới đây nằm trong `Modules/Accounting/Routes/ledger.php`, cùng bốn lớp middleware như trên:
+
+| Method | Đường dẫn | Tên route | Quyền | Request và kết quả |
+| --- | --- | --- | --- | --- |
+| POST | `/modules/accounting/entries/{entry}/reverse` | `modules.accounting.entries.reverse` | entries.create | `entry_date`, `reason` (tối đa 500), `idempotency_key` (UUID). Tạo bút toán đảo ở trạng thái nháp rồi mở trang chi tiết; vẫn phải gửi duyệt. Lỗi: `not_reversible`, `already_reversed`, `reason_required`. |
+| GET | `/modules/accounting/ledger` | `modules.accounting.ledger.index` | view | Query `account_id`, `from`, `to` đều không bắt buộc; mặc định là tháng hiện tại. Hiện số dư đầu kỳ, phát sinh, số dư cuối kỳ. |
+| GET | `/modules/accounting/audits` | `modules.accounting.audits.index` | audit.view | Nhật ký của đơn vị hiện tại, 50 dòng mỗi trang, mới nhất ở trên. |
 
 ### Các route khác
 
@@ -104,8 +112,6 @@ Controller loại dòng mà `account_id`, `debit` và `credit` đều trống r�
 | --- | --- | --- | --- |
 | Nền (CHG-00) | GET `/units` | Danh sách đơn vị của mình và vai trò tại đó. **Đã có code** | access Accounting |
 | Nền (CHG-00) | GET `/units/{unit}` | Tên, tiền hạch toán, múi giờ, trạng thái. **Đã có code** | view |
-| MF-01 (thiết kế, chưa khai báo) | POST `/entries/{entry}/reverse` | Lập bút toán đảo (vẫn phải duyệt) | entries.create |
-| MF-01 (thiết kế, chưa khai báo) | GET `/ledger` | Sổ tài khoản theo kỳ | view |
 | MF-02 | GET `/posting-requests`, GET `/posting-requests/{id}` | Yêu cầu từ hóa đơn | view |
 | MF-02 | POST `/posting-requests/{id}/retry` | Xử lý lại sau khi bổ sung tài khoản | entries.create |
 | MF-02 | GET `/open-items` | Công nợ phải thu, phải trả | view |
@@ -124,7 +130,7 @@ Controller loại dòng mà `account_id`, `debit` và `credit` đều trống r�
 
 ## Mã lỗi
 
-Trong code, lỗi nghiệp vụ ném bằng `AccountingException` với `errorCode` theo bảng này. Chưa có route nào trả các lỗi về kỳ và tài khoản, nên mã HTTP của chúng là dự kiến.
+Trong code, lỗi nghiệp vụ ném bằng `AccountingException` với `errorCode` theo bảng này. Các màn hình web hiện lỗi nghiệp vụ thành thông báo trên trang cũ, nên cột HTTP là mã dự kiến khi có API JSON.
 
 | HTTP | `error_code` | Khi nào |
 | --- | --- | --- |
@@ -134,6 +140,8 @@ Trong code, lỗi nghiệp vụ ném bằng `AccountingException` với `errorCo
 | 409 | `period_closed` | Kỳ đã khóa |
 | 422 | `period_not_found` | Chưa có kỳ kế toán cho ngày chứng từ. **Đã có code** (Phần 3) |
 | 422 | `period_overlap` | Tạo kỳ trùng ngày với kỳ đã có trong đơn vị. **Đã có code** (Phần 3) |
+| 422 | `invalid_line`, `document_required`, `partner_required`, `reason_required` | Dòng sai; thiếu chứng từ gốc; thiếu đối tượng; thiếu lý do. **Đã có code** |
+| 409 | `opening_exists`, `not_reversible`, `already_reversed` | Đã có số dư đầu kỳ; chưa ghi sổ nên không đảo được; đã có bản đảo. **Đã có code** |
 | 422 | `unbalanced`, `account_not_postable`, `mapping_missing` | Lệch Nợ/Có; tài khoản không dùng được; thiếu sơ đồ tài khoản |
 | 422 | `exceeds_open_amount`, `exceeds_limit`, `duplicate_proof`, `over_matched`, `currency_mismatch` | Vượt nợ; vượt hạn mức; trùng bằng chứng; ghép vượt; sai tiền tệ |
 
