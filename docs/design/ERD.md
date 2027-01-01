@@ -1,6 +1,6 @@
 # ERD phân hệ Kế toán
 
-Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`, `acc_entries`, `acc_entry_lines`, `acc_postings`, `acc_reversals`. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
+Bản nháp 1, chưa duyệt. Đã tạo bằng migration: `acc_units`, `acc_unit_members`, `acc_currencies`, `acc_sequences`, `acc_accounts`, `acc_periods`, `acc_audits`, `acc_outbox`, `acc_entries`, `acc_entry_lines`, `acc_postings`, `acc_reversals` và 6 bảng ở mục 3. Các bảng khác là thiết kế. Tất cả bảng có tiền tố `acc_`.
 
 ## Quy ước chung
 
@@ -69,11 +69,11 @@ erDiagram
 | Bảng | Cột chính | Ràng buộc |
 | --- | --- | --- |
 | `acc_account_mappings` | unit_id, document_type, line_kind, account_id | unique(unit_id, document_type, line_kind). Thiếu dòng khớp thì treo yêu cầu, không tự đoán |
-| `acc_posting_requests` | unit_id, source_module, source_type, source_id, source_version, event_id, payload, payload_hash, status, error_code, entry_id | **unique(source_module, source_type, source_id, source_version)**; unique(event_id) |
-| `acc_open_items` | unit_id, posting_request_id, direction (receivable, payable), partner_ref, partner_name, currency, original_amount, open_amount, reserved_amount, due_date, status, version | unique(posting_request_id). `0 ≤ reserved ≤ open ≤ original` |
-| `acc_payment_requests` | unit_id, partner_ref, partner_name, beneficiary_account, currency, amount, pay_account_id, document_ref, status, version, created_by, approved_by, idempotency_key | unique(unit_id, created_by, idempotency_key). amount = tổng các dòng |
+| `acc_posting_requests` | unit_id, source_module, source_type, source_id, source_version, event_id, payload, payload_hash, status, error_code, error_message, entry_id | **unique(source_module, source_type, source_id, source_version)**; unique(event_id) |
+| `acc_open_items` | unit_id, posting_request_id, account_id (131 hoặc 331), direction (receivable, payable), partner_ref, partner_name, document_ref, document_date, currency, original_amount, open_amount, reserved_amount, due_date, status, version | unique(posting_request_id). `0 ≤ reserved ≤ open ≤ original` |
+| `acc_payment_requests` | unit_id, partner_ref, partner_name, beneficiary_name, beneficiary_bank, beneficiary_account, currency, amount, pay_account_id, document_ref, document_date, description, status, version, created_by, approved_by, approved_at, idempotency_key, request_hash | unique(unit_id, created_by, idempotency_key). amount = tổng các dòng |
 | `acc_payment_items` | payment_request_id, open_item_id, amount | unique(payment_request_id, open_item_id) |
-| `acc_payment_proofs` | payment_request_id, pay_account_id, bank_reference, paid_date, amount, entry_id | **unique(payment_request_id)**; **unique(pay_account_id, bank_reference)**; unique(entry_id) |
+| `acc_payment_proofs` | payment_request_id, pay_account_id, bank_reference, paid_date, amount, entry_id, confirmed_by | **unique(payment_request_id)**; **unique(pay_account_id, bank_reference)**; unique(entry_id) |
 
 **Chống trả vượt nợ:** khi duyệt chi, khóa các dòng `acc_open_items` theo thứ tự id, kiểm tra `amount ≤ open_amount - reserved_amount`, rồi cộng vào `reserved_amount`. Người thứ hai vào sau sẽ thấy phần còn lại đã bị giữ. `open_amount` chỉ giảm khi Invoicing xác nhận đã phân bổ `[G0-7]`.
 
@@ -145,4 +145,4 @@ Model chỉ ghi vào các bảng này. Muốn thành cặp ghép thật vẫn ph
 
 Mọi giao dịch khóa theo đúng thứ tự này để tránh khóa chéo (deadlock):
 
-`acc_periods` → `acc_posting_requests` → `acc_entries` → `acc_payment_requests` → `acc_open_items` (id tăng dần) → `acc_bank_statements` → `acc_bank_lines` → `acc_entry_lines` → `acc_sequences`
+`acc_periods` → `acc_entries` → `acc_posting_requests` → `acc_payment_requests` → `acc_open_items` (id tăng dần) → `acc_bank_statements` → `acc_bank_lines` → `acc_entry_lines` → `acc_sequences`

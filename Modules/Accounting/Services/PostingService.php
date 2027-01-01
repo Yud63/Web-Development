@@ -4,17 +4,17 @@ namespace Modules\Accounting\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Modules\Accounting\Enums\AccountingPermission;
 use Modules\Accounting\Enums\DocumentType;
 use Modules\Accounting\Enums\EntryStatus;
 use Modules\Accounting\Enums\EntryType;
+use Modules\Accounting\Events\EntryStatusChanged;
 use Modules\Accounting\Exceptions\AccountingException;
-use Modules\Accounting\Models\Currency;
 use Modules\Accounting\Models\Entry;
+use Modules\Accounting\Models\Period;
 use Modules\Accounting\Models\Posting;
 use Modules\Accounting\Models\Reversal;
-use Modules\Accounting\Models\UnitMember;
-use Modules\Accounting\Support\Money;
 
 /** Duyệt ghi sổ và từ chối (ACC-MF-01 bước 4, 5). Nơi duy nhất được thêm dòng vào acc_postings. */
 final class PostingService
@@ -25,6 +25,7 @@ final class PostingService
         private Sequences $sequences,
         private EntryRules $rules,
         private Audit $audit,
+        private ApprovalLimit $limits,
     ) {}
 
     /** Duyệt và ghi sổ trong một transaction. Lỗi ở bước nào thì bút toán vẫn giữ nguyên "Chờ duyệt". */
@@ -39,20 +40,28 @@ final class PostingService
                 throw new AccountingException('self_approval', 'Người lập không được tự duyệt.');
             }
             $total = $this->rules->assertPostable($entry);
-            $this->assertWithinLimit($user, $entry, $total);
+            $this->limits->assertWithin($user, $entry->unit_id, AccountingPermission::ApproveEntries, $total);
             if ($entry->type === EntryType::Reversal) {
                 $this->markReversed($entry);
             }
 
-            $posting = Posting::create([
-                'entry_id' => $entry->id, 'unit_id' => $entry->unit_id, 'fiscal_year' => $period->fiscal_year,
-                'entry_no' => $this->sequences->next($entry->unit_id, $period->fiscal_year, DocumentType::Entry),
-                'posted_by' => $user->id, 'posted_at' => now(),
-            ]);
-            $this->move($user, $entry, EntryStatus::Posted, 'posted');
-
-            return $posting;
+            return $this->post($user, $entry, $period, $user->id);
         }, 3); // Hai giao dịch khóa chéo nhau thì tự thử lại.
+    }
+
+    /**
+     * Ghi sổ ngay bút toán chi vừa lập (ACC-MF-03 bước 5). Không duyệt lần hai vì đề nghị chi đã được
+     * $approverId duyệt; người đó được ghi là người duyệt của bút toán.
+     */
+    public function postPayment(User $user, Entry $entry, int $approverId): Posting
+    {
+        if (DB::transactionLevel() === 0 || $entry->type !== EntryType::Payment || $entry->status !== EntryStatus::Draft) {
+            throw new LogicException('Chỉ dùng cho bút toán chi vừa lập trong cùng transaction.');
+        }
+        $period = $this->periods->forPosting($entry->unit_id, $entry->entry_date->toDateString());
+        $this->rules->assertPostable($entry);
+
+        return $this->post($user, $entry, $period, $approverId);
     }
 
     public function reject(User $user, string $id, int $version, string $reason): Entry
@@ -66,6 +75,18 @@ final class PostingService
 
             return $this->move($user, $entry, EntryStatus::Rejected, 'rejected', trim($reason));
         });
+    }
+
+    private function post(User $user, Entry $entry, Period $period, int $postedBy): Posting
+    {
+        $posting = Posting::create([
+            'entry_id' => $entry->id, 'unit_id' => $entry->unit_id, 'fiscal_year' => $period->fiscal_year,
+            'entry_no' => $this->sequences->next($entry->unit_id, $period->fiscal_year, DocumentType::Entry),
+            'posted_by' => $postedBy, 'posted_at' => now(),
+        ]);
+        $this->move($user, $entry, EntryStatus::Posted, 'posted');
+
+        return $posting;
     }
 
     private function find(User $user, string $id): Entry
@@ -90,24 +111,6 @@ final class PostingService
         return $locked->setRelation('lines', $locked->lines()->lockForUpdate()->get());
     }
 
-    /** approval_limit để trống là không giới hạn. Người có nhiều vai trò thì lấy hạn mức cao nhất. */
-    private function assertWithinLimit(User $user, Entry $entry, Money $total): void
-    {
-        $limits = UnitMember::query()->where('unit_id', $entry->unit_id)->where('user_id', $user->id)->get()
-            ->filter(fn (UnitMember $member) => in_array(AccountingPermission::ApproveEntries, $member->role->permissions(), true))
-            ->pluck('approval_limit');
-        if ($limits->isEmpty() || $limits->contains(null)) {
-            return;
-        }
-        $currency = Currency::query()->findOrFail($entry->currency);
-        foreach ($limits as $limit) {
-            if ($total->compare(Money::of($limit, $currency)) <= 0) {
-                return;
-            }
-        }
-        throw new AccountingException('exceeds_limit', "Số tiền {$total->format()} vượt hạn mức duyệt của bạn.");
-    }
-
     /** Ghi nhận quan hệ đảo. Khóa bút toán gốc để hai bản đảo không cùng ghi sổ. */
     private function markReversed(Entry $entry): void
     {
@@ -128,6 +131,7 @@ final class PostingService
         $entry->version++;
         $entry->save();
         $this->audit->record($entry->unit_id, $user->id, 'entry', $entry->id, $event, $from->value, $to->value, $reason);
+        event(new EntryStatusChanged($entry, $to, $user->id));
 
         return $entry;
     }

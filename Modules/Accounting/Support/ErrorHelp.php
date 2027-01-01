@@ -28,6 +28,14 @@ final class ErrorHelp
         'reason_required' => 'Nhập lý do rồi thực hiện lại.',
         'opening_exists' => 'Xem lại bút toán số dư đầu kỳ đã có của đơn vị.',
         'already_reversed' => 'Mở bút toán gốc để xem bút toán đảo đã có.',
+        'open_item_in_use' => 'Hủy đề nghị chi đang chờ của hóa đơn này trước khi đảo.',
+        'invalid_message' => 'Báo nhóm Invoicing gửi lại hóa đơn đúng mẫu.',
+        'invoice_total_mismatch' => 'Báo nhóm Invoicing kiểm tra lại số tiền rồi gửi phiên bản mới.',
+        'currency_not_supported' => 'Hiện chỉ hạch toán được hóa đơn VND.',
+        'source_posted' => 'Mở bút toán của phiên bản cũ. Đã ghi sổ thì lập bút toán đảo, chưa ghi sổ thì hủy.',
+        'source_changed' => 'Tải lại trang rồi mở phiên bản mới nhất của hóa đơn.',
+        'payment_invalid' => 'Sửa lại đề nghị chi theo thông báo.',
+        'allocation_mismatch' => 'Đối chiếu lại số tiền phân bổ với nhóm Invoicing.',
         'not_reversible' => 'Chỉ đảo được bút toán đã ghi sổ.',
     ];
 

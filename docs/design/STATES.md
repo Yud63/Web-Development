@@ -48,11 +48,13 @@ stateDiagram-v2
 
 | Trạng thái | Ý nghĩa | Bước tiếp |
 | --- | --- | --- |
-| received | Đã nhận từ Invoicing | drafted, held, needs_adjustment |
+| received | Đã nhận từ Invoicing | drafted, held, superseded |
 | held | Thiếu tài khoản, kỳ khóa hoặc dữ liệu sai; có `error_code` | drafted sau khi bổ sung |
-| drafted | Đã tạo bút toán chờ duyệt | posted, held (nếu bút toán bị từ chối) |
+| drafted | Kế toán viên đã lập bút toán. Bị từ chối thì sửa và gửi lại như bút toán thường | posted; received nếu bút toán bị hủy |
 | posted | Đã ghi sổ, đã báo mã về Invoicing | kết thúc |
-| needs_adjustment | Phiên bản mới của hóa đơn đã ghi sổ | drafted sau khi đảo bút toán cũ |
+| needs_adjustment | Phiên bản mới của hóa đơn đã có bút toán | drafted sau khi đảo (hoặc hủy, nếu chưa ghi sổ) bút toán cũ |
+| superseded | Đã có phiên bản mới hơn thay thế | kết thúc |
+| reversed | Bút toán đã bị đảo | kết thúc |
 
 Gửi lại cùng nguồn và phiên bản: nội dung giống thì trả kết quả đã có, nội dung khác thì trả 409.
 
@@ -88,7 +90,7 @@ stateDiagram-v2
 
 Số tiền vượt dư nợ bị chặn ở đây. Đề yêu cầu xử lý phần vượt bằng khoản trả trước riêng; đợt này chưa làm.
 
-Bút toán chi được ghi sổ ngay khi xác nhận bằng chứng, không duyệt lần hai, vì khoản chi đã qua người duyệt chi. Đây là đề xuất, cần duyệt `[G0-4]`.
+Bút toán chi được ghi sổ ngay khi xác nhận bằng chứng, không duyệt lần hai, vì khoản chi đã qua người duyệt chi. Trưởng nhóm chốt ngày 01/01/2027.
 
 ## Đối soát
 
