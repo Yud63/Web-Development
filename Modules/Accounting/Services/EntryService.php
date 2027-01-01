@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Accounting\Enums\AccountingPermission;
 use Modules\Accounting\Enums\EntryStatus;
 use Modules\Accounting\Enums\EntryType;
+use Modules\Accounting\Events\EntryStatusChanged;
 use Modules\Accounting\Exceptions\AccountingException;
 use Modules\Accounting\Models\Account;
 use Modules\Accounting\Models\Entry;
@@ -61,8 +62,8 @@ final class EntryService
     {
         return DB::transaction(function () use ($user, $id, $version, $data): Entry {
             $entry = $this->lockOwn($user, $id, $version, [EntryStatus::Draft, EntryStatus::Rejected]);
-            if ($entry->type === EntryType::Reversal) {
-                // Bút toán đảo luôn phải ngược đúng bút toán gốc nên không cho sửa dòng.
+            if (in_array($entry->type, [EntryType::Reversal, EntryType::Invoice], true)) {
+                // Bản đảo phải ngược đúng bút toán gốc, bút toán hóa đơn phải khớp hóa đơn: không cho sửa dòng.
                 $data['lines'] = $entry->lines->map->only(['account_id', 'partner_type', 'partner_ref',
                     'partner_name', 'description', 'debit', 'credit'])->all();
             }
@@ -151,6 +152,7 @@ final class EntryService
         $entry->version++;
         $entry->save();
         $this->audit->record($entry->unit_id, $user->id, 'entry', $entry->id, $event, $from->value, $to->value, $reason);
+        event(new EntryStatusChanged($entry, $to, $user->id));
 
         return $entry;
     }
