@@ -4,21 +4,26 @@ declare(strict_types=1);
 
 namespace Modules\Accounting\Services;
 
+use Illuminate\Contracts\Events\Dispatcher;
 use Modules\Accounting\Contracts\OutboxTransport;
+use Modules\Accounting\Exceptions\ReceiverNotReady;
 use Modules\Accounting\Models\OutboxMessage;
-use RuntimeException;
 
 /**
- * Bộ định tuyến mặc định cho acc_outbox.
- * Khi phân hệ đích (như Invoicing) chưa tích hợp, ném lỗi rõ ràng để outbox giữ trạng thái thử lại / failed.
+ * Gửi thông điệp trong acc_outbox bằng event nội bộ của Laravel, tên "accounting.<topic>".
+ * Phân hệ nhận đăng ký: Event::listen('accounting.posting.completed', fn (array $payload, string $eventId) => ...).
+ * Chưa ai nghe thì giữ chờ, không tự đánh dấu đã gửi [G0-7].
  */
 final class OutboxDispatcher implements OutboxTransport
 {
+    public function __construct(private readonly Dispatcher $events) {}
+
     public function send(OutboxMessage $message): void
     {
-        // TODO: [G0-7] Nối handler nội bộ tới Invoicing / Dashboard khi hợp đồng tích hợp được chốt.
-        throw new RuntimeException(
-            "Chưa có bộ xử lý nội bộ cho sự kiện [{$message->topic}] (event_id={$message->event_id})."
-        );
+        $name = 'accounting.'.$message->topic;
+        if (! $this->events->hasListeners($name)) {
+            throw new ReceiverNotReady("Chưa có phân hệ nào nhận [{$message->topic}].");
+        }
+        $this->events->dispatch($name, [$message->payload, $message->event_id]);
     }
 }

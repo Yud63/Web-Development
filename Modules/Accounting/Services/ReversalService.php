@@ -31,6 +31,9 @@ final class ReversalService
             if ($original->status !== EntryStatus::Posted) {
                 throw new AccountingException('not_reversible', 'Chỉ đảo được bút toán đã ghi sổ.');
             }
+            if ($original->type === EntryType::Payment) {
+                throw new AccountingException('not_reversible', 'Giai đoạn 3 chưa hỗ trợ đảo bút toán chi, vì tiền đã chuyển và Invoicing đã được báo.');
+            }
             // Bản đảo khác chưa bị hủy, trừ chính yêu cầu này được gửi lại.
             $exists = Entry::query()->where('reverses_entry_id', $original->id)
                 ->where('status', '!=', EntryStatus::Cancelled)

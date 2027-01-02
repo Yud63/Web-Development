@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Accounting\Contracts\OutboxTransport;
 use Modules\Accounting\Enums\OutboxStatus;
+use Modules\Accounting\Exceptions\ReceiverNotReady;
 use Modules\Accounting\Models\OutboxMessage;
 use Throwable;
 
@@ -127,6 +128,10 @@ final class DispatchOutboxEvent implements ShouldQueue
                 $row->last_error = null;
                 $row->save();
             });
+        } catch (ReceiverNotReady $e) {
+            // Phân hệ nhận chưa có code: giữ chờ, không tính lần thử, không tự gửi lại liên tục.
+            OutboxMessage::query()->whereKey($this->outboxMessageId)->where('status', OutboxStatus::Processing)
+                ->update(['status' => OutboxStatus::Pending, 'last_error' => $e->getMessage()]);
         } catch (Throwable $e) {
             $shouldRequeue = DB::transaction(function () use ($e): bool {
                 /** @var OutboxMessage|null $row */
