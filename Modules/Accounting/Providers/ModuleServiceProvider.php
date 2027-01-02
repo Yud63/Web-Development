@@ -2,8 +2,11 @@
 
 namespace Modules\Accounting\Providers;
 
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Modules\Accounting\Contracts\OutboxTransport;
+use Modules\Accounting\Events\EntryStatusChanged;
+use Modules\Accounting\Listeners\TrackInvoiceEntry;
 use Modules\Accounting\Services\OutboxDispatcher;
 
 /**
@@ -24,5 +27,6 @@ class ModuleServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
         $this->loadRoutesFrom(__DIR__.'/../Routes/accounting.php');
         $this->loadRoutesFrom(__DIR__.'/../Routes/ledger.php');
+        Event::listen(EntryStatusChanged::class, TrackInvoiceEntry::class);
     }
 }
